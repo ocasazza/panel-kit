@@ -96,6 +96,12 @@ pub enum LaneColumns {
     /// their sub-lanes follow the same way. For rails whose branches are
     /// distinct things (companies, projects) that happen not to overlap.
     PerBranch,
+    /// Lanes pack leftwards like [`LaneColumns::Packed`], except that a
+    /// top-level lane never takes a column of the top-level lane forked just
+    /// before it (or of that lane's sub-lanes), and sub-lanes sit right of
+    /// their parent. Consecutive branches stay apart while the gutter stays
+    /// narrow: disjoint branches alternate instead of each adding a column.
+    Staggered,
 }
 
 /// What a row stands for: an event kind or a lane-start marker.
@@ -338,6 +344,7 @@ fn place_lanes<'a>(
     match columns {
         LaneColumns::Packed => place_packed(lanes, merges),
         LaneColumns::PerBranch => place_per_branch(lanes, merges),
+        LaneColumns::Staggered => place_staggered(lanes, merges),
     }
 }
 
@@ -383,9 +390,17 @@ fn place_packed<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Pl
         .collect()
 }
 
-/// [`LaneColumns::PerBranch`]. A lane whose parent is unknown, itself, or
-/// part of a cycle counts as top-level.
-fn place_per_branch<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Placed<'a>> {
+/// Lanes in fork order, the top-level ones, and each parent's sub-lanes in
+/// fork order. A lane whose parent is unknown or itself counts as top-level;
+/// lanes only a parent cycle reaches are in neither and must be placed from
+/// the full order.
+type Branches<'a> = (
+    Vec<&'a Lane>,
+    Vec<&'a Lane>,
+    HashMap<&'a str, Vec<&'a Lane>>,
+);
+
+fn split_branches(lanes: &[Lane]) -> Branches<'_> {
     let sorted = by_start(lanes);
     let known: HashSet<&str> = lanes.iter().map(|lane| lane.id.as_str()).collect();
     let mut children: HashMap<&str, Vec<&Lane>> = HashMap::new();
@@ -398,6 +413,13 @@ fn place_per_branch<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Ve
             _ => roots.push(lane),
         }
     }
+    (sorted, roots, children)
+}
+
+/// [`LaneColumns::PerBranch`]. A lane whose parent is unknown, itself, or
+/// part of a cycle counts as top-level.
+fn place_per_branch<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Placed<'a>> {
+    let (sorted, roots, children) = split_branches(lanes);
     let mut layout = BranchLayout {
         children,
         merges,
@@ -452,6 +474,92 @@ impl<'a> BranchLayout<'a, '_> {
             next = self.place_children(kid, next);
         }
         next
+    }
+}
+
+/// Spans each gutter column holds; index 0 is column 1.
+#[derive(Default)]
+struct Occupancy(Vec<Vec<(Micros, Micros)>>);
+
+impl Occupancy {
+    /// Claim the first column at or after `from`, not in `skip`, that is free
+    /// over `span`.
+    fn claim(&mut self, from: u32, span: (Micros, Micros), skip: &HashSet<u32>) -> u32 {
+        let mut col = from.max(1);
+        loop {
+            let at = col as usize - 1;
+            if at >= self.0.len() {
+                self.0.resize_with(at + 1, Vec::new);
+            }
+            let free = !self.0[at].iter().any(|&(f, t)| span.0 <= t && span.1 >= f);
+            if free && !skip.contains(&col) {
+                self.0[at].push(span);
+                return col;
+            }
+            col += 1;
+        }
+    }
+}
+
+/// [`LaneColumns::Staggered`]. A lane whose parent is unknown, itself, or
+/// part of a cycle counts as top-level.
+fn place_staggered<'a>(lanes: &'a [Lane], merges: &HashMap<&str, Micros>) -> Vec<Placed<'a>> {
+    let (sorted, roots, children) = split_branches(lanes);
+    let mut layout = StaggerLayout {
+        children,
+        merges,
+        placed: Vec::with_capacity(lanes.len()),
+        done: HashSet::new(),
+        occupancy: Occupancy::default(),
+        previous: HashSet::new(),
+        block: HashSet::new(),
+    };
+    // Roots first; then any lane only a parent cycle reaches, as its own root.
+    for lane in roots.into_iter().chain(sorted) {
+        if layout.done.insert(lane.id.as_str()) {
+            layout.place(lane, 1);
+            layout.previous = std::mem::take(&mut layout.block);
+        }
+    }
+    layout.placed
+}
+
+struct StaggerLayout<'a, 'm> {
+    children: HashMap<&'a str, Vec<&'a Lane>>,
+    merges: &'m HashMap<&'m str, Micros>,
+    placed: Vec<Placed<'a>>,
+    done: HashSet<&'a str>,
+    occupancy: Occupancy,
+    /// Columns of the previous top-level lane and its sub-lanes.
+    previous: HashSet<u32>,
+    /// Columns of the top-level lane being placed and its sub-lanes.
+    block: HashSet<u32>,
+}
+
+impl<'a> StaggerLayout<'a, '_> {
+    /// Place `lane` in the first allowed column from `from`, then its unplaced
+    /// sub-lanes from the column after it.
+    fn place(&mut self, lane: &'a Lane, from: u32) {
+        let col = self
+            .occupancy
+            .claim(from, packing_span(lane, self.merges), &self.previous);
+        self.block.insert(col);
+        self.placed.push(Placed {
+            lane,
+            col,
+            open: !self.merges.contains_key(lane.id.as_str()),
+        });
+        let kids: Vec<&'a Lane> = self
+            .children
+            .get(lane.id.as_str())
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|kid| self.done.insert(kid.id.as_str()))
+            .collect();
+        for kid in kids {
+            self.place(kid, col + 1);
+        }
     }
 }
 
