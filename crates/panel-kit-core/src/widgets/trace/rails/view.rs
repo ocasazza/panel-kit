@@ -8,8 +8,10 @@ use super::super::time;
 use super::chip_text;
 use super::EdgePath;
 use super::Fork;
+use super::LaneColumns;
 use super::Row;
 use super::RowKind;
+use super::Stamp;
 use super::VerticalGraph;
 
 /// Caption shown instead of rows when there are none.
@@ -33,6 +35,11 @@ pub struct RailOptions {
     /// Fact wrap width the layout used; [`vertical_with`](super::vertical_with)
     /// takes it as its `cols`.
     pub wrap: usize,
+    /// Stamp format for every row; `None` keeps the layout's choice
+    /// ([`Stamp::Time`] or [`Stamp::DayTime`]).
+    pub stamp: Option<Stamp>,
+    /// How lanes take columns; read by [`vertical_for`](super::vertical_for).
+    pub columns: LaneColumns,
 }
 
 impl Default for RailOptions {
@@ -45,6 +52,8 @@ impl Default for RailOptions {
             on_select: false,
             separators: false,
             wrap: facts::WRAP_COLS,
+            stamp: None,
+            columns: LaneColumns::Packed,
         }
     }
 }
@@ -172,7 +181,7 @@ fn rail_row(graph: &VerticalGraph, row: &Row, opts: &RailOptions) -> RailRow {
         x: row.x,
         y: row.y,
         title: row.title.clone(),
-        stamp: graph.stamp.format(row.at),
+        stamp: opts.stamp.unwrap_or(graph.stamp).format(row.at),
         iso: time::format_iso8601(row.at),
         chip: row.lane.as_deref().map(chip_text),
         label: row.label.clone(),
