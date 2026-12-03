@@ -1,6 +1,6 @@
 [package]
 name = "panel-kit-graph-layout"
-version = "0.1.0"
+version = "2.1.0"
 edition = "2021"
 license = "MIT"
 description = "Layout solving for panel-kit's `graph` external component: one position per node for every backend"
