@@ -577,6 +577,98 @@ fn vertical_for_with_default_options_matches_vertical_with() {
     assert_eq!(vgraph_for(&events, &tree, &opts), vgraph(&events, &tree));
 }
 
+// -- staggered columns --------------------------------------------------------
+
+fn staggered() -> RailOptions {
+    RailOptions {
+        columns: LaneColumns::Staggered,
+        ..RailOptions::default()
+    }
+}
+
+#[test]
+fn staggered_disjoint_branches_alternate_instead_of_widening() {
+    let tree = vtree(
+        vec![branch("c", 40, 50), branch("a", 0, 10), branch("b", 20, 30)],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &staggered());
+    assert_eq!(
+        sorted_cols(&g),
+        [("a".into(), 1), ("b".into(), 2), ("c".into(), 1)]
+    );
+    assert_eq!(g.gutter, col_x(2) + 7);
+}
+
+#[test]
+fn staggered_sub_lanes_sit_right_of_their_parent_and_the_next_branch_clears_the_block() {
+    let tree = vtree(
+        vec![
+            branch("p", 0, 100),
+            child_of("p", "k1", 10, 20),
+            child_of("p", "k2", 30, 40),
+            branch("q", 200, 300),
+            child_of("q", "k3", 210, 220),
+            branch("r", 400, 500),
+        ],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &staggered());
+    assert_eq!(
+        sorted_cols(&g),
+        [
+            ("k1".into(), 2),
+            ("k2".into(), 2),
+            ("k3".into(), 4),
+            ("p".into(), 1),
+            ("q".into(), 3),
+            ("r".into(), 1)
+        ]
+    );
+}
+
+#[test]
+fn staggered_never_shares_a_column_with_an_overlapping_lane() {
+    let tree = vtree(
+        vec![
+            branch("a", 0, 100),
+            branch("b", 10, 20),
+            branch("c", 50, 60),
+        ],
+        vec![],
+    );
+    let g = vgraph_for(&[], &tree, &staggered());
+    // c overlaps a (column 1) and follows b (column 2).
+    assert_eq!(
+        sorted_cols(&g),
+        [("a".into(), 1), ("b".into(), 2), ("c".into(), 3)]
+    );
+}
+
+#[test]
+fn staggered_places_unknown_self_and_cyclic_parents_once_and_ignores_input_order() {
+    let lanes = vec![
+        child_of("missing", "a", 0, 10),
+        child_of("b", "b", 20, 30),
+        child_of("d", "c", 40, 50),
+        child_of("c", "d", 60, 70),
+    ];
+    let mut reversed = lanes.clone();
+    reversed.reverse();
+    let g = vgraph_for(&[], &vtree(lanes, vec![]), &staggered());
+    assert_eq!(g, vgraph_for(&[], &vtree(reversed, vec![]), &staggered()));
+    // c starts a branch after b, so it skips b's column; d hangs right of c.
+    assert_eq!(
+        sorted_cols(&g),
+        [
+            ("a".into(), 1),
+            ("b".into(), 2),
+            ("c".into(), 1),
+            ("d".into(), 3)
+        ]
+    );
+}
+
 #[test]
 fn a_stamp_override_formats_every_row_by_month_or_year() {
     let events = [
