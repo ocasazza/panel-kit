@@ -109,10 +109,21 @@ pub struct RailRow {
     pub iso: String,
     /// `[LANE]` chip, on a lane's first row only.
     pub chip: Option<String>,
+    /// Chip colour; `None` keeps the quiet chip. A host that colours lanes
+    /// sets it.
+    pub chip_tone: Option<Tone>,
     /// One-line caption.
     pub label: String,
     /// The row's facts are shown beneath it.
     pub open: bool,
+    /// Disclosure caret: `Some(open)` draws it open or closed, `None` leaves
+    /// the slot blank. A button row gets `Some(open)`, a static row `None`;
+    /// a host that folds rows itself sets its own per row.
+    pub caret: Option<bool>,
+    /// Events the dot stands for; more than 1 paints a numbered dot. A rail
+    /// draws one event per row; a host that folds rows away under one sets
+    /// how many.
+    pub count: u32,
     /// The node's facts, in reading order; empty when closed.
     pub facts: Vec<Fact>,
     /// Element id of the detail block; the row button's `aria-controls`.
@@ -184,8 +195,11 @@ fn rail_row(graph: &VerticalGraph, row: &Row, opts: &RailOptions) -> RailRow {
         stamp: opts.stamp.unwrap_or(graph.stamp).format(row.at),
         iso: time::format_iso8601(row.at),
         chip: row.lane.as_deref().map(chip_text),
+        chip_tone: None,
         label: row.label.clone(),
         open: !row.facts.is_empty(),
+        caret: (hit == Hit::Button).then_some(!row.facts.is_empty()),
+        count: row.count,
         facts: row.facts.clone(),
         detail_dom_id: format!("{}-detail-{}", opts.dom_id, row.id),
         separator: opts.separators,
