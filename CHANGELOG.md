@@ -1,3 +1,17 @@
+# [2.1.0](https://github.com/ocasazza/panel-kit/compare/v2.0.0...v2.1.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **release:** align internal crate versions so main resolves as a git dependency ([3e4503b](https://github.com/ocasazza/panel-kit/commit/3e4503b2b10fd28366160c975ed30e0ebf722208))
+
+
+### Features
+
+* **keymap:** Keymap::key_reference, the grouped listing help panels render ([d95e26a](https://github.com/ocasazza/panel-kit/commit/d95e26a636b6eef316ab58c826d062c27353b55e))
+* **trace:** per-branch lane columns and month/year rail stamps ([ea89a76](https://github.com/ocasazza/panel-kit/commit/ea89a7634fc89aa932f9215566541e19ccefeeba))
+* **trace:** staggered lane columns ([99effd9](https://github.com/ocasazza/panel-kit/commit/99effd9e6aaec1bc75d207a51ba79a10bcad5d24))
+
 # [2.0.0](https://github.com/ocasazza/panel-kit/compare/v1.1.1...v2.0.0) (2026-11-21)
 
 
