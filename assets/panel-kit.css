@@ -1740,6 +1740,12 @@ button.pk-tr-rail-hit:focus-visible .pk-tr-rail-caret,
   text-transform: uppercase;
 }
 
+/* A tinted chip: a host colouring its lanes; text and frame in the tone. */
+.pk-tr-rail-chip.blue { color: var(--color-primary); border-color: currentColor; }
+.pk-tr-rail-chip.green { color: var(--color-success); border-color: currentColor; }
+.pk-tr-rail-chip.yellow { color: var(--color-warning); border-color: currentColor; }
+.pk-tr-rail-chip.red { color: var(--color-error); border-color: currentColor; }
+
 /* Ellipsis needs nowrap: a label that wraps measures its longest line and
    reports overflow while the row has already clipped it. */
 .pk-tr-rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1773,6 +1779,18 @@ button.pk-tr-rail-hit:focus-visible .pk-tr-rail-caret,
 .pk-tr-rail-dot.red { fill: var(--color-error); }
 .pk-tr-rail-dot.dead { opacity: 0.35; }
 .pk-tr-rail-dot.on { stroke: var(--color-text); stroke-width: 2; }
+
+/* A dot standing for several events: a 12px bubble with its count; a neutral
+   one is a solid light-grey bubble so the count reads. */
+.pk-tr-rail-bubble .pk-tr-rail-dot.hollow {
+  fill: color-mix(in srgb, var(--color-text) 65%, var(--color-background));
+  stroke-width: 0;
+}
+.pk-tr-rail-count {
+  fill: var(--color-background);
+  font: 9px/1 var(--mono);
+  pointer-events: none;
+}
 
 /* Heading actions reuse the table's quiet text buttons. */
 .pk-tr-rail-head .pk-btn { flex: none; }

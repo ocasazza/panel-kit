@@ -1406,6 +1406,39 @@ fn the_view_resolves_open_facts_and_detail_ids() {
     assert!(canvas.rows.iter().all(|r| !r.open && r.facts.is_empty()));
 }
 
+#[test]
+fn a_button_row_shows_its_open_state_in_the_caret_and_a_static_row_has_none() {
+    let events = [vev("e1", 0, "clara"), vev("e2", 10, "clara")];
+    let tree = vtree(vec![], vec![]);
+    let mut open = Expansion::new();
+    open.open_all(["e1"]);
+    let g = vertical_with(&events, &claimed(), &tree, &open, facts::WRAP_COLS);
+    let carets = |opts: &RailOptions| -> Vec<(String, Option<bool>)> {
+        let view = g.view(opts);
+        let canvas = view.canvas.expect("rows");
+        canvas
+            .rows
+            .into_iter()
+            .map(|r| (r.row_id, r.caret))
+            .collect()
+    };
+    let live = RailOptions {
+        on_select: true,
+        ..RailOptions::default()
+    };
+    assert_eq!(
+        carets(&live),
+        [
+            ("e1".to_owned(), Some(true)),
+            ("e2".to_owned(), Some(false))
+        ]
+    );
+    assert_eq!(
+        carets(&RailOptions::default()),
+        [("e1".to_owned(), None), ("e2".to_owned(), None)]
+    );
+}
+
 // -- invariants -----------------------------------------------------------------
 
 #[derive(Clone, Debug)]
