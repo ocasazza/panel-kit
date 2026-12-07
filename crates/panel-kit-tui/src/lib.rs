@@ -53,6 +53,7 @@ pub mod graph;
 #[cfg(feature = "spec-plan")]
 pub mod spec_plan;
 pub mod spinner;
+pub mod statechart;
 pub mod status;
 pub mod store;
 pub mod table;

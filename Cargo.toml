@@ -139,6 +139,10 @@ required-features = ["spec-plan"]
 name = "workspace_browser_tui"
 required-features = ["spec-plan"]
 
+[[example]]
+name = "statechart_tui"
+required-features = ["spec-plan"]
+
 # Injected by dioxus-cli on first `dx build` — dx builds the example demos
 # under these profiles.
 [profile.wasm-dev]

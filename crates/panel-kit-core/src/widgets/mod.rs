@@ -22,6 +22,7 @@ pub mod meter;
 pub mod scroll;
 pub mod selection;
 pub mod spinner;
+pub mod statechart;
 pub mod status;
 pub mod table;
 

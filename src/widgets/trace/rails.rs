@@ -28,7 +28,7 @@ const BUBBLE_RADIUS: &str = "6";
 
 /// `<title>` markup for an SVG leaf: dioxus-web builds an rsx `title` in the
 /// XHTML namespace, so the native SVG tooltip only works through inner HTML.
-fn svg_tip(text: &str) -> String {
+pub(crate) fn svg_tip(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 15);
     out.push_str("<title>");
     for c in text.chars() {
