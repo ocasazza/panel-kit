@@ -158,6 +158,11 @@
         okfAsciiSpec = okfCatalogSpecFor "cells" "ascii";
         web-workspace = pkgs.writeText "panel-kit-web-workspace.json"
           webWorkspace.json;
+        statechart-workspace = pkgs.writeText "panel-kit-statechart-workspace.json"
+          (import ./nix/specs/statechart.nix { inherit (pkgs) lib; }).json;
+        statechartEnv = {
+          PANEL_KIT_STATECHART_SPEC = "${statechart-workspace}";
+        };
         web-workspace-provider-manifest = pkgs.writeText
           "panel-kit-web-workspace-provider-manifest.json"
           (builtins.readFile ./tools/spec-parity/fixtures/web-workspace-provider-manifest.json);
@@ -362,6 +367,10 @@
           inherit cargoArtifacts;
           cargoClippyExtraArgs = "-p panel-kit --features web-runtime --example topos --target wasm32-unknown-unknown -- -D warnings";
         });
+        statechartWebExampleClippy = wasmCraneLib.cargoClippy (commonArgs // statechartEnv // {
+          inherit cargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit --features web-runtime --example statechart --target wasm32-unknown-unknown -- -D warnings";
+        });
         vendoredWebExampleClippy = wasmCraneLib.cargoClippy (commonArgs // {
           inherit cargoArtifacts;
           cargoClippyExtraArgs = "-p panel-kit --features web-runtime --example vendored --target wasm32-unknown-unknown -- -D warnings";
@@ -388,6 +397,10 @@
           cargoArtifacts = hostCargoArtifacts;
           cargoClippyExtraArgs = "-p panel-kit --features spec-plan --example standalone_panel -- -D warnings";
         });
+        statechartTuiNativeClippy = hostCraneLib.cargoClippy (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit --features spec-plan --example statechart_tui -- -D warnings";
+        });
         clippy = pkgs.runCommand "panel-kit-clippy" { } ''
           mkdir -p "$out"
           ln -s ${hostClippy} "$out/host"
@@ -396,11 +409,13 @@
           ln -s ${toposWebExampleClippy} "$out/topos-web"
           ln -s ${autoloopWebExampleClippy} "$out/autoloop-web"
           ln -s ${vendoredWebExampleClippy} "$out/vendored-web"
+          ln -s ${statechartWebExampleClippy} "$out/statechart-web"
           ln -s ${toposTuiNativeClippy} "$out/topos-tui-native"
           ln -s ${toposBrowserTuiClippy} "$out/topos-browser-tui"
           ln -s ${trioTuiNativeClippy} "$out/trio-tui-native"
           ln -s ${trioBrowserTuiClippy} "$out/trio-browser-tui"
           ln -s ${standalonePanelClippy} "$out/standalone-panel"
+          ln -s ${statechartTuiNativeClippy} "$out/statechart-tui-native"
         '';
         workspaceSpecEnv = spec: {
           PANEL_KIT_WORKSPACE_SPEC = "${spec}";
@@ -465,6 +480,11 @@
           cargoExtraArgs = "-p panel-kit --features spec-plan --example topos_tui";
           doCheck = false;
         });
+        statechart-tui-native = hostCraneLib.buildPackage (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          cargoExtraArgs = "-p panel-kit --features spec-plan --example statechart_tui";
+          doCheck = false;
+        });
         topos-browser-tui-wasm = wasmCraneLib.buildPackage (commonArgs // toposAsciiEnv // {
           inherit cargoArtifacts;
           cargoExtraArgs = "-p panel-kit --features spec-plan --example topos_browser_tui";
@@ -520,6 +540,7 @@
         packages.workspace-spec-reference = workspace-spec-reference;
         packages.workspace-canary-ascii = workspace-canary-ascii;
         packages.web-workspace = web-workspace;
+        packages.statechart-workspace = statechart-workspace;
         packages.workspace-one-panel = workspace-one-panel;
         packages.workspace-spec-web-wasm = workspace-spec-web-wasm;
         packages.topos-agentic-web = topos-agentic-web;
@@ -652,6 +673,10 @@
             ${topos-tui-native}/bin/topos_tui --check-offscreen
             touch "$out"
           '';
+          statechart-tui-native-offscreen = pkgs.runCommand "panel-kit-statechart-tui-native-check" { } ''
+            ${statechart-tui-native}/bin/statechart_tui --check-offscreen
+            touch "$out"
+          '';
           # Docs must build clean (missing_docs is warn-level in lib.rs;
           # -D warnings promotes it + broken intra-doc links to errors).
           doc = wasmCraneLib.cargoDoc (commonArgs // {
@@ -660,7 +685,7 @@
           });
         };
 
-        devShells.default = pkgs.mkShell (toposWebEnv // autoloopEnv // okfEnv // trioEnv // {
+        devShells.default = pkgs.mkShell (toposWebEnv // autoloopEnv // okfEnv // trioEnv // statechartEnv // {
           PANEL_KIT_WORKSPACE_SPEC = "${workspace-canary}";
           packages = [
             rustWasm

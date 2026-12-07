@@ -3259,3 +3259,51 @@ div.pk-build-progress-bar::before { content:""; position:absolute; inset:0 auto 
      sliver still says "working, extent unknown". */
   div.pk-build-progress-bar::before { animation:none; transform:none; }
 }
+
+/* Statechart (Linear Statechart Notation): one SVG in 7.8px cells x 22px
+   rows; labels are stretched to their cell width (textLength). */
+.pk-sc-svg { display:block; font:13px/1 var(--mono); user-select:none; }
+.pk-sc-hit { fill:transparent; cursor:pointer; outline:none; }
+.pk-sc-hit:hover { fill:var(--color-surface); }
+.pk-sc-hit.sel { fill:color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.pk-sc-hit:focus-visible { stroke:var(--color-focus-ring); stroke-width:1; }
+.pk-sc-label { fill:var(--color-text); pointer-events:none; }
+.pk-sc-name { font-weight:700; }
+.pk-sc-trig { fill:var(--color-info); }
+.pk-sc-kw { fill:var(--color-text-muted); }
+.pk-sc-action { fill:var(--color-text-muted); pointer-events:none; }
+.pk-sc-action.brief { font-style:italic; }
+.pk-sc-rail { stroke:var(--color-border); stroke-width:1.5; }
+.pk-sc-guide { fill:none; stroke:var(--color-divider); stroke-width:1; }
+/* Regions of a parallel state: dashed guides, names set apart from states. */
+.pk-sc-guide.region { stroke-dasharray:3 3; }
+.pk-sc-label.region .pk-sc-name { font-style:italic; font-weight:400; letter-spacing:.04em; }
+.pk-sc-line { fill:none; stroke:var(--color-text-muted); stroke-width:1.25; }
+.pk-sc-halo { stroke:var(--color-background); stroke-width:4; }
+.pk-sc-head, .pk-sc-dot { fill:var(--color-text-muted); }
+.pk-sc-diamond, .pk-sc-hmark { fill:var(--color-background); stroke:var(--color-text-muted); stroke-width:1.25; }
+.pk-sc-htext { fill:var(--color-text-muted); font-size:9px; font-weight:700; text-anchor:middle; pointer-events:none; }
+.pk-sc-fold { fill:var(--color-text-muted); cursor:pointer; }
+.pk-sc-fold:hover { fill:var(--color-text); }
+.pk-sc-lanehit { stroke:transparent; stroke-width:9; cursor:pointer; }
+.pk-sc-bad { fill:var(--color-error); }
+/* Only row hits, lane hits and fold markers take the pointer. */
+.pk-sc-rail, .pk-sc-guide, .pk-sc-line, .pk-sc-halo, .pk-sc-head,
+.pk-sc-dot, .pk-sc-diamond, .pk-sc-hmark, .pk-sc-bad { pointer-events:none; }
+
+/* Run overlay: the active configuration and the last transition taken. */
+.pk-sc-rail.active { stroke:var(--color-success); stroke-width:2.5; }
+.pk-sc-label.active .pk-sc-name { fill:var(--color-success); }
+.pk-sc-line.fired, .pk-sc-diamond.fired, .pk-sc-hmark.fired { stroke:var(--color-tertiary); stroke-width:1.75; }
+.pk-sc-head.fired, .pk-sc-dot.fired, .pk-sc-htext.fired { fill:var(--color-tertiary); }
+.pk-sc-label.fired .pk-sc-trig { fill:var(--color-tertiary); }
+
+/* Focus (hover, else selection): its path hot, its states lit, the rest dim. */
+.pk-sc-line.hot, .pk-sc-diamond.hot, .pk-sc-hmark.hot { stroke:var(--color-primary); stroke-width:1.75; }
+.pk-sc-head.hot, .pk-sc-dot.hot, .pk-sc-htext.hot { fill:var(--color-primary); }
+.pk-sc-label.hot .pk-sc-trig { fill:var(--color-primary); }
+.pk-sc-rail.lit { stroke:var(--color-primary); }
+.pk-sc-guide.lit { stroke:var(--color-border); }
+.pk-sc-svg.focus .pk-sc-t:not(.hot):not(.fired),
+.pk-sc-svg.focus .pk-sc-ee:not(.lit),
+.pk-sc-svg.focus .pk-sc-s:not(.lit):not(.active) { opacity:.3; }

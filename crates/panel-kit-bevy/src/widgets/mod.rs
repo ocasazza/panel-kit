@@ -19,6 +19,7 @@ pub mod graph;
 mod raster;
 pub mod scroll;
 pub mod spinner;
+pub mod statechart;
 pub mod text;
 pub mod time_series;
 pub mod trace;

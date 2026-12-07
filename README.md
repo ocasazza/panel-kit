@@ -521,6 +521,59 @@ dx serve --example autoloop --platform web
 (`examples/support/autoloop_host.rs`) over fixtures the loop's producers wrote
 (`nix/data/autoloop-*`).
 
+### Statechart host (web)
+
+QModel state machines drawn in the Linear Statechart Notation
+([QuantumLeaps/ai-statechart](https://github.com/QuantumLeaps/ai-statechart)):
+one row per state, transitions as lanes ending on their target's rail, composite
+states folding. The model, layout and run live in `panel_kit_core::widgets::statechart`
+(`qmodel::read`, `layout::layout`, `machine::Player`); `widgets::StatechartView`
+paints it. The workspace is `nix/specs/statechart.nix`, exported by `nix develop`
+as `PANEL_KIT_STATECHART_SPEC`; every panel body is a host binding.
+
+Each sample model ships a script. The Run panel shows the active path (one per
+region), plays the script at three speeds, steps forward and back, scrubs the
+recording, and dispatches any signal the active states handle (one entry per
+guard outcome); a hand dispatch branches off the recording. The outline follows
+the run by default (`layout::Outline::Auto`: states open as the run enters them
+and compact when it leaves), or folds one depth, or opens everything; folding by
+hand switches to manual.
+
+A state marked `parallel` holds its substates as regions, all active at once (the
+`ticket` sample: four regions). A signal goes to every region, so one step can move
+several; a region's own handler preempts its parallel superstate's. A transition's
+`when` lists states that must be active (evaluated, unlike code guards), and a code
+guard named the same in several regions is one decision. Regions draw with dashed
+guides under a doubled rail. QModel has no parallel states; build the `Statechart`
+directly, deserialize it, or project it from TLC.
+
+`statechart::tlc` turns a TLA+ model into a chart from TLC's reachable state
+graph (`tlc -dump dot,actionlabels states.dot Spec.tla`): one region per variable,
+its values as states, each action's effect on a variable as a transition guarded
+by the values the other variables held where TLC took it. `Projection::check`
+replays every TLC state on the chart and reports steps it misses or adds;
+`Projection::cover` writes a script walking every reproduced step. In the demo,
+`open…` takes the `.dot` (plus the `.tla`, whose `Name == "value"` definitions
+name the values), a `.qmodel`, or `Statechart` JSON.
+
+```sh
+dx serve --example statechart --platform web
+```
+
+Keys: space play/pause, `[` back, `]` step, `0` start, `m` next model, `r` reset
+the layout.
+
+The terminal paints the same layout with `panel_kit_tui::statechart::statechart`
+(box-drawing, or ASCII for the WebGL terminal) and Bevy with
+`panel_kit_bevy::widgets::statechart::statechart`. The native terminal host plays
+the samples with the same keys plus `a`/`1`-`9`/`A` for the outline;
+`--check-offscreen` plays every script and fails when a step is refused or an
+active state is off the chart:
+
+```sh
+cargo run --features spec-plan --example statechart_tui
+```
+
 ## Developing against a local checkout
 
 In the consuming app's workspace `Cargo.toml`:

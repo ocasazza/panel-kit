@@ -24,6 +24,7 @@ pub mod root;
 pub mod scroll;
 pub mod selection;
 pub mod spinner;
+pub mod statechart;
 pub mod status;
 pub mod table;
 pub mod trace;
@@ -35,6 +36,7 @@ pub use forms::{
     FormModel, FormState, IntRow, Slider, TextEntry, TextRow,
 };
 pub use selection::SelectableCard;
+pub use statechart::StatechartView;
 pub use cascade::{CascadeAction, CascadeItem, CascadeState, CascadingDropdown};
 pub use data_table::{
     csv, tsv, write_csv, write_tsv, Control, DataColumnSpec, DataTable, TableData,
