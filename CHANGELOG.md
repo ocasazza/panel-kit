@@ -1,3 +1,16 @@
+# [2.2.0](https://github.com/ocasazza/panel-kit/compare/v2.1.0...v2.2.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **release:** commit every member manifest the version bump touches ([78db5c6](https://github.com/ocasazza/panel-kit/commit/78db5c694544d2d3b56f7ba4766f39c449e67f67))
+
+
+### Features
+
+* **statechart:** Linear Statechart Notation widget on every backend ([875bd70](https://github.com/ocasazza/panel-kit/commit/875bd709394300d17d47c7fedec0835ca280cda2))
+* **trace:** rail fold cues: per-row caret, numbered dots, tinted chips ([32145d1](https://github.com/ocasazza/panel-kit/commit/32145d11f578df3764481cdc638076ea801aea90))
+
 # [2.1.0](https://github.com/ocasazza/panel-kit/compare/v2.0.0...v2.1.0) (2026-12-03)
 
 
