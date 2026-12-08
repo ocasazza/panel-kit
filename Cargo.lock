@@ -4598,6 +4598,7 @@ dependencies = [
  "parking_lot",
  "ratatui",
  "ratzilla",
+ "roxmltree",
  "rstest",
  "serde",
  "serde_json",

@@ -45,6 +45,8 @@ web-runtime = [
 ]
 bevy = ["web-runtime"]
 spec-plan = ["dep:serde", "dep:serde_json", "panel-kit-core/spec-json", "panel-kit-tui/spec-plan"]
+# The `panel-kit-export` CLI over `panel_kit::export`: panels as static SVG/HTML.
+static-export = ["web-runtime"]
 
 [dependencies]
 panel-kit-core = { version = "2.2.0", path = "crates/panel-kit-core" }
@@ -73,6 +75,8 @@ dioxus-ssr = "0.6"
 rstest = "0.25"
 # Poisoning-free test serialization lock (src/loading.rs drive harness).
 parking_lot = "0.12"
+# Well-formedness of exported SVG (src/export).
+roxmltree = "0.20"
 # Fake-async delays in the loading example's hydration arc demo.
 gloo-timers = { version = "0.3", features = ["futures"] }
 panel-kit-tui = { version = "2.2.0", path = "crates/panel-kit-tui" }
@@ -109,6 +113,10 @@ wgpu = { version = "23", default-features = false, features = ["fragile-send-syn
 ratzilla = "0.3.1"
 console_error_panic_hook = "0.1"
 critical-section = { version = "1.2", features = ["std"] }
+
+[[bin]]
+name = "panel-kit-export"
+required-features = ["static-export"]
 
 # The TUI demos are examples of this crate; each one drives a single surface.
 [[example]]

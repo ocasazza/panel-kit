@@ -173,6 +173,8 @@ pub mod canary;
 #[cfg(feature = "web-runtime")]
 pub mod editor;
 #[cfg(feature = "web-runtime")]
+pub mod export;
+#[cfg(feature = "web-runtime")]
 pub mod grafana;
 #[cfg(feature = "web-runtime")]
 pub mod ide;

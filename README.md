@@ -552,9 +552,9 @@ graph (`tlc -dump dot,actionlabels states.dot Spec.tla`): one region per variabl
 its values as states, each action's effect on a variable as a transition guarded
 by the values the other variables held where TLC took it. `Projection::check`
 replays every TLC state on the chart and reports steps it misses or adds;
-`Projection::cover` writes a script walking every reproduced step. In the demo,
-`open…` takes the `.dot` (plus the `.tla`, whose `Name == "value"` definitions
-name the values), a `.qmodel`, or `Statechart` JSON.
+`Projection::cover` writes a script walking every reproduced step. `statechart::open::open`
+loads any of these from files; in the demo, `open…` takes the `.dot` (plus the `.tla`,
+whose `Name == "value"` definitions name the values), a `.qmodel`, or `Statechart` JSON.
 
 ```sh
 dx serve --example statechart --platform web
@@ -573,6 +573,24 @@ active state is off the chart:
 ```sh
 cargo run --features spec-plan --example statechart_tui
 ```
+
+### Static export (SVG / HTML)
+
+`panel_kit::export` paints one titled panel, without a browser, to
+a self-contained file: an SVG for a Markdown `<img>` (the panel in a `foreignObject`)
+or a standalone HTML page. The body is any web painter: `Export::content` takes a
+`ContentSpec` with inline values (every kind but `custom`/`editor`), `Export::statechart`
+a chart sized to its layout, and `Export::panel` any `Element` at a given body size.
+The file inlines the theme's tokens and only the `panel-kit.css` rules its markup can
+match, runs no script, and has animations off.
+
+```sh
+nix run .#panel-kit-export -- statechart states.dot Spec.tla -o docs/spec.svg
+nix run .#panel-kit-export -- content gauges.json --size 480x160 --theme paper -o gauges.html
+```
+
+An image loads no web fonts, so the SVG falls back to the system monospace;
+statechart labels are stretched to their cells, so the rails still line up.
 
 ## Developing against a local checkout
 

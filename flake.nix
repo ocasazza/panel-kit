@@ -401,6 +401,10 @@
           cargoArtifacts = hostCargoArtifacts;
           cargoClippyExtraArgs = "-p panel-kit --features spec-plan --example statechart_tui -- -D warnings";
         });
+        panelKitExportClippy = hostCraneLib.cargoClippy (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit --features static-export --bin panel-kit-export -- -D warnings";
+        });
         clippy = pkgs.runCommand "panel-kit-clippy" { } ''
           mkdir -p "$out"
           ln -s ${hostClippy} "$out/host"
@@ -416,6 +420,7 @@
           ln -s ${trioBrowserTuiClippy} "$out/trio-browser-tui"
           ln -s ${standalonePanelClippy} "$out/standalone-panel"
           ln -s ${statechartTuiNativeClippy} "$out/statechart-tui-native"
+          ln -s ${panelKitExportClippy} "$out/panel-kit-export"
         '';
         workspaceSpecEnv = spec: {
           PANEL_KIT_WORKSPACE_SPEC = "${spec}";
@@ -526,6 +531,14 @@
           cargoExtraArgs = "-p panel-kit --features spec-plan --example workspace_tui";
           doCheck = false;
         });
+        # `nix run .#panel-kit-export -- statechart Spec.dot Spec.tla -o chart.svg`
+        panel-kit-export = hostCraneLib.buildPackage (hostArgs // {
+          cargoArtifacts = hostCargoArtifacts;
+          pname = "panel-kit-export";
+          cargoExtraArgs = "-p panel-kit --features static-export --bin panel-kit-export";
+          doCheck = false;
+          meta.mainProgram = "panel-kit-export";
+        });
         # The OKF engine is canaried against the pinned corpus itself: the
         # snapshot is only ever read through these two environment
         # variables, so the test asserts real counts, not a fixture.
@@ -585,6 +598,7 @@
         packages.topos-browser-tui-wasm = topos-browser-tui-wasm;
         packages.workspace-spec-browser-tui-wasm = workspace-spec-browser-tui-wasm;
         packages.workspace-spec-tui-native = workspace-spec-tui-native;
+        packages.panel-kit-export = panel-kit-export;
 
         # Version bumper for semantic-release's @semantic-release/exec step
         # (`nix run .#update-version -- 1.2.3`), mirroring how nixstation
