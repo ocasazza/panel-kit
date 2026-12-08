@@ -404,6 +404,10 @@ pub fn reduce_workspace_event<K: PanelKind>(
     {
         log_layout_error("save layout", workspace.storage_key, &error);
     }
+    // Release the borrow first: the viewport observer handles this resize
+    // by reducing into the same workspace, and a held write guard panics
+    // it (AlreadyBorrowed).
+    drop(snapshot);
     if changed {
         if let Some(window) = web_sys::window() {
             let _ = window.dispatch_event(&web_sys::Event::new("resize").unwrap());
