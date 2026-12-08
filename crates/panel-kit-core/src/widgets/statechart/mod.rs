@@ -5,7 +5,8 @@
 //! which stores no geometry.
 //!
 //! - [`Statechart`]: the model; [`qmodel::read`] loads it from QModel XML,
-//!   [`tlc::project`] from a TLA+ model's TLC state graph.
+//!   [`tlc::project`] from a TLA+ model's TLC state graph; `open::open`
+//!   (feature `spec-json`) reads either, or `Statechart` JSON, from files.
 //! - [`layout::layout`]: rows, lanes and nesting guides in character cells;
 //!   [`layout::Outline`] picks the folds.
 //! - [`machine::Run`]: the active configuration (one leaf per region), the
@@ -15,6 +16,8 @@
 pub mod layout;
 pub mod machine;
 pub mod qmodel;
+#[cfg(feature = "spec-json")]
+pub mod open;
 pub mod sample;
 pub mod tlc;
 

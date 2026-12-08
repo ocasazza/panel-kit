@@ -16,6 +16,7 @@ pub mod forms;
 pub mod frontmatter;
 pub mod graph;
 pub mod hints;
+pub mod inline;
 pub mod meter;
 pub mod pills;
 pub mod panel;
@@ -36,6 +37,7 @@ pub use forms::{
     FormModel, FormState, IntRow, Slider, TextEntry, TextRow,
 };
 pub use selection::SelectableCard;
+pub use inline::inline_content;
 pub use statechart::StatechartView;
 pub use cascade::{CascadeAction, CascadeItem, CascadeState, CascadingDropdown};
 pub use data_table::{

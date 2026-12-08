@@ -199,6 +199,26 @@ impl ContentSpec {
             Self::Form { .. } => "form",
         }
     }
+
+    /// The host binding this content waits on; `None` when the spec carries
+    /// every value inline.
+    pub fn binding(&self) -> Option<&str> {
+        match self {
+            Self::Custom { binding } | Self::Editor { binding, .. } => Some(binding),
+            Self::Text { source, .. } => source.binding_id(),
+            Self::Badges { source } => source.binding_id(),
+            Self::Table { source } => source.binding_id(),
+            Self::TimeSeries { source, .. } => source.binding_id(),
+            Self::Gauges { source } => source.binding_id(),
+            Self::Flamegraph { source } => source.binding_id(),
+            Self::Boxplot { source } => source.binding_id(),
+            Self::Meter { source } => source.binding_id(),
+            Self::Status { source } => source.binding_id(),
+            Self::Spinner { label } => label.binding_id(),
+            Self::External { source, .. } => source.binding_id(),
+            Self::Form { source } => source.binding_id(),
+        }
+    }
 }
 
 /// Borrowed runtime content passed from providers to painters.

@@ -113,8 +113,7 @@ pub fn StatechartView(
         hover: on_hover,
         select: on_select,
     };
-    let width = px(layout.width) + 8.0;
-    let height = PAD_PX * 2.0 + layout.rows.len() as f32 * ROW_PX;
+    let (width, height) = layout.size_px();
     let rail_end = px(layout.width) - CELL_PX;
     let mark = |i: usize| marks.rows.get(i).copied().unwrap_or_default();
     let root_class = if marks.focused {

@@ -764,6 +764,15 @@ pub struct Marks {
 }
 
 impl Layout {
+    /// Pixel size of the painted chart: every cell column plus an 8px
+    /// margin for the arrowheads, every row plus [`PAD_PX`] above and below.
+    pub fn size_px(&self) -> (f32, f32) {
+        (
+            self.width as f32 * CELL_PX + 8.0,
+            PAD_PX * 2.0 + self.rows.len() as f32 * ROW_PX,
+        )
+    }
+
     /// Row index of `key`.
     pub fn find(&self, key: &str) -> Option<usize> {
         self.rows.iter().position(|row| row.key == key)

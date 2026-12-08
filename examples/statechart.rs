@@ -29,7 +29,6 @@
 //! Keys: space play/pause, `[` back, `]` step, `0` start, `m` next model,
 //! `r` reset the workspace layout.
 
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use dioxus::events::{Key, KeyboardEvent, PointerEvent as DioxusPointerEvent};
@@ -38,7 +37,7 @@ use panel_kit::widgets::{Button, Slider, StatechartView};
 use panel_kit::{canary as web_canary, spec_workspace, CSS};
 use panel_kit_core::widgets::statechart::layout::{layout, Layout, Marks, Options, Outline, Row};
 use panel_kit_core::widgets::statechart::machine::{Dispatch, Player, Step};
-use panel_kit_core::widgets::statechart::{qmodel, sample, tlc, Statechart};
+use panel_kit_core::widgets::statechart::{open as statechart_open, sample, Statechart};
 use panel_kit_core::widgets::ContentSpec;
 
 const SPEC_JSON: &str = include_str!(env!("PANEL_KIT_STATECHART_SPEC"));
@@ -107,71 +106,17 @@ fn samples() -> Vec<Model> {
         .collect()
 }
 
-fn stem(file: &str) -> &str {
-    let base = file.rsplit(['/', '\\']).next().unwrap_or(file);
-    base.split('.').next().unwrap_or(base)
-}
-
-/// `Statechart` JSON, bare or with its script.
-#[derive(serde::Deserialize)]
-#[serde(untagged)]
-enum Json {
-    Scripted {
-        chart: Statechart,
-        #[serde(default)]
-        script: Vec<String>,
-    },
-    Bare(Statechart),
-}
-
-/// Steps a loaded model's script runs to at most.
-const COVER_LIMIT: usize = 600;
-
 /// A model from opened files: a TLC dump (with its `.tla` for value
 /// names), a QModel file, or `Statechart` JSON.
 fn open(files: &[(String, String)]) -> Result<Model, String> {
-    let find = |ext: &str| files.iter().find(|(name, _)| name.ends_with(ext));
-    if let Some((name, text)) = find(".dot") {
-        let graph = tlc::read_dot(text).map_err(|e| format!("{name}: {e}"))?;
-        let names: HashMap<String, String> = find(".tla").map(|(_, t)| tlc::names_from_tla(t)).unwrap_or_default();
-        let rename = |_: &str, v: &str| names.get(v).cloned().unwrap_or_else(|| v.to_owned());
-        let title = find(".tla").map_or(stem(name), |(n, _)| stem(n));
-        let p = tlc::project(&graph, &tlc::Options { name: title, regions: None, rename: &rename });
-        let check = p.check(&graph);
-        let script = p.cover(&graph, &check, COVER_LIMIT);
-        let mut note = format!(
-            "{} states, {} steps from TLC; regions: {}.\n{}.\nThe script walks every reproduced step it can reach from the start ({} steps).",
-            graph.states.len(),
-            graph.edges.len(),
-            p.regions.iter().map(|&v| graph.vars[v].as_str()).collect::<Vec<_>>().join(", "),
-            check.summary(),
-            script.len(),
-        );
-        for &i in check.missing.iter().take(8) {
-            let e = &graph.edges[i];
-            note.push_str(&format!("\nmissing: {} from {}", e.action, p.leaves(&graph, e.from).join(", ")));
-        }
-        for (s, label, _) in check.extra.iter().take(8) {
-            note.push_str(&format!("\nextra: {label} from {}", p.leaves(&graph, *s).join(", ")));
-        }
-        return Ok(Model { name: title.to_owned(), chart: Rc::new(p.chart), script, note: Some(note), exact: check.exact() });
-    }
-    if let Some((name, text)) = find(".qmodel") {
-        let chart = qmodel::read(text)
-            .map_err(|e| format!("{name}: {e}"))?
-            .into_iter()
-            .next()
-            .ok_or_else(|| format!("{name}: no statechart"))?;
-        return Ok(Model { name: chart.name.clone(), chart: Rc::new(chart), script: Vec::new(), note: None, exact: true });
-    }
-    if let Some((name, text)) = find(".json") {
-        let (chart, script) = match serde_json::from_str::<Json>(text).map_err(|e| format!("{name}: {e}"))? {
-            Json::Scripted { chart, script } => (chart, script),
-            Json::Bare(chart) => (chart, Vec::new()),
-        };
-        return Ok(Model { name: chart.name.clone(), chart: Rc::new(chart), script, note: None, exact: true });
-    }
-    Err("open a TLC .dot dump (with its .tla), a .qmodel or a Statechart .json".to_owned())
+    let opened = statechart_open::open(files)?;
+    Ok(Model {
+        name: opened.name,
+        chart: Rc::new(opened.chart),
+        script: opened.script,
+        note: opened.note,
+        exact: opened.exact,
+    })
 }
 
 fn player_for(model: &Model) -> Player {
