@@ -306,17 +306,14 @@ fn initial(node: &Node) -> Result<Option<Initial>, Error> {
 }
 
 fn state(node: &Node) -> Result<State, Error> {
-    let history = node
-        .kids("history")
-        .next()
-        .map(|h| History {
-            kind: if h.attr("type") == Some("deep") {
-                HistoryKind::Deep
-            } else {
-                HistoryKind::Shallow
-            },
-            target: h.attr("target").map(str::to_owned),
-        });
+    let history = node.kids("history").next().map(|h| History {
+        kind: if h.attr("type") == Some("deep") {
+            HistoryKind::Deep
+        } else {
+            HistoryKind::Shallow
+        },
+        target: h.attr("target").map(str::to_owned),
+    });
     let trans = node
         .kids("tran")
         .map(|t| {
@@ -369,13 +366,10 @@ pub fn read(text: &str) -> Result<Vec<Statechart>, Error> {
         line: 1,
     }
     .document()?;
-    let model = root
-        .kids("model")
-        .next()
-        .ok_or_else(|| Error {
-            line: 1,
-            message: "no <model> element".to_owned(),
-        })?;
+    let model = root.kids("model").next().ok_or_else(|| Error {
+        line: 1,
+        message: "no <model> element".to_owned(),
+    })?;
     let mut out = Vec::new();
     collect(model, &mut out)?;
     Ok(out)

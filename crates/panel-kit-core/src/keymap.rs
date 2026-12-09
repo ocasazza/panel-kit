@@ -455,7 +455,10 @@ impl<I: IntentVocabulary> Keymap<I> {
             .iter()
             .filter(|r| {
                 r.tokens.len() > state.pending.len()
-                    && r.tokens.iter().zip(&state.pending).all(|(t, c)| t.matches(*c))
+                    && r.tokens
+                        .iter()
+                        .zip(&state.pending)
+                        .all(|(t, c)| t.matches(*c))
             })
             .map(|r| Candidate {
                 keys: r.display.clone(),
@@ -503,7 +506,11 @@ impl<I: IntentVocabulary> Keymap<I> {
                         .iter()
                         .any(|r| r.tokens[0].matches(chord));
                     if !starts_rule && (state.count.is_some() || digit != 0) {
-                        let count = state.count.unwrap_or(0).saturating_mul(10).saturating_add(digit);
+                        let count = state
+                            .count
+                            .unwrap_or(0)
+                            .saturating_mul(10)
+                            .saturating_add(digit);
                         state.count = Some(count);
                         return Resolved::Pending {
                             candidates: Vec::new(),
@@ -519,8 +526,7 @@ impl<I: IntentVocabulary> Keymap<I> {
             .iter()
             .filter(|r| {
                 r.tokens.len() >= depth
-                    && r
-                        .tokens
+                    && r.tokens
                         .iter()
                         .zip(&state.pending)
                         .all(|(t, c)| t.matches(*c))
@@ -660,12 +666,24 @@ pub fn chord_display(chord: KeyChord) -> String {
         Key::PageDown => "pgdn".into(),
     };
     let mut mods = String::new();
-    if chord.ctrl { mods.push_str("c-"); }
-    if chord.alt { mods.push_str("a-"); }
-    if chord.meta { mods.push_str("m-"); }
-    if chord.shift && !matches!(chord.key, Key::Char(_)) { mods.push_str("s-"); }
+    if chord.ctrl {
+        mods.push_str("c-");
+    }
+    if chord.alt {
+        mods.push_str("a-");
+    }
+    if chord.meta {
+        mods.push_str("m-");
+    }
+    if chord.shift && !matches!(chord.key, Key::Char(_)) {
+        mods.push_str("s-");
+    }
     let named = !matches!(chord.key, Key::Char(c) if c != ' ');
-    if mods.is_empty() && !named { name } else { format!("<{mods}{name}>") }
+    if mods.is_empty() && !named {
+        name
+    } else {
+        format!("<{mods}{name}>")
+    }
 }
 
 fn chord_is_bare(chord: KeyChord) -> bool {

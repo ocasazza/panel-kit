@@ -16,10 +16,31 @@ const SVG: &str = "http://www.w3.org/2000/svg";
 
 /// HTML attributes whose presence alone means true.
 const BOOL_ATTRS: &[&str] = &[
-    "allowfullscreen", "async", "autofocus", "autoplay", "checked", "controls", "default",
-    "defer", "disabled", "formnovalidate", "hidden", "inert", "ismap", "itemscope", "loop",
-    "multiple", "muted", "nomodule", "novalidate", "open", "playsinline", "readonly", "required",
-    "reversed", "selected",
+    "allowfullscreen",
+    "async",
+    "autofocus",
+    "autoplay",
+    "checked",
+    "controls",
+    "default",
+    "defer",
+    "disabled",
+    "formnovalidate",
+    "hidden",
+    "inert",
+    "ismap",
+    "itemscope",
+    "loop",
+    "multiple",
+    "muted",
+    "nomodule",
+    "novalidate",
+    "open",
+    "playsinline",
+    "readonly",
+    "required",
+    "reversed",
+    "selected",
 ];
 
 const VOID: &[&str] = &[
@@ -31,7 +52,9 @@ const VOID: &[&str] = &[
 /// namespace.
 pub(super) fn render(dom: &VirtualDom) -> String {
     let mut out = String::new();
-    let root = dom.get_scope(ScopeId::ROOT).expect("rebuilt dom has a root scope");
+    let root = dom
+        .get_scope(ScopeId::ROOT)
+        .expect("rebuilt dom has a root scope");
     vnode(&mut out, dom, root.root_node(), XHTML);
     out
 }
@@ -44,7 +67,12 @@ fn vnode(out: &mut String, dom: &VirtualDom, node: &VNode, ns: &str) {
 
 fn template(out: &mut String, dom: &VirtualDom, node: &VNode, part: &TemplateNode, ns: &str) {
     match part {
-        TemplateNode::Element { tag, namespace, attrs, children } => {
+        TemplateNode::Element {
+            tag,
+            namespace,
+            attrs,
+            children,
+        } => {
             let own = namespace.unwrap_or(XHTML);
             out.push('<');
             out.push_str(tag);
@@ -59,7 +87,9 @@ fn template(out: &mut String, dom: &VirtualDom, node: &VNode, part: &TemplateNod
                     AttributeValue::Float(f) => f.to_string(),
                     AttributeValue::Int(i) => i.to_string(),
                     AttributeValue::Bool(b) => b.to_string(),
-                    AttributeValue::Listener(_) | AttributeValue::Any(_) | AttributeValue::None => return,
+                    AttributeValue::Listener(_) | AttributeValue::Any(_) | AttributeValue::None => {
+                        return
+                    }
                 };
                 if name == "dangerous_inner_html" {
                     inner = Some(text);
@@ -75,11 +105,21 @@ fn template(out: &mut String, dom: &VirtualDom, node: &VNode, part: &TemplateNod
             };
             for template_attr in *attrs {
                 match template_attr {
-                    TemplateAttribute::Static { name, value, namespace } => {
+                    TemplateAttribute::Static {
+                        name,
+                        value,
+                        namespace,
+                    } => {
                         attr(name, *namespace, &AttributeValue::Text((*value).to_owned()));
                     }
                     TemplateAttribute::Dynamic { id } => {
-                        for Attribute { name, value, namespace, .. } in node.dynamic_attrs[*id].iter() {
+                        for Attribute {
+                            name,
+                            value,
+                            namespace,
+                            ..
+                        } in node.dynamic_attrs[*id].iter()
+                        {
                             attr(name, *namespace, value);
                         }
                     }

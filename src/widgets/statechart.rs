@@ -162,7 +162,11 @@ pub fn StatechartView(
 
 fn hit(i: usize, row: &Row, width: f32, selected: bool, h: Handlers) -> Element {
     let y = row_y(i) - ROW_PX / 2.0;
-    let class = if selected { "pk-sc-hit sel" } else { "pk-sc-hit" };
+    let class = if selected {
+        "pk-sc-hit sel"
+    } else {
+        "pk-sc-hit"
+    };
     let name = format!("{} {}{}", row.kind.as_str(), row.label, row.action);
     let tip = row.tip.as_deref().map(svg_tip).unwrap_or_default();
     let expanded = row.foldable.then(|| (!row.folded).to_string());
@@ -208,10 +212,13 @@ fn lines(i: usize, row: &Row, rows: &[Row], mark: Mark, rail_end: f32) -> Elemen
         let y0 = row.super_row.map_or(2.0, |p| row_y(p) + 7.0);
         format!("{x},{y0} {x},{y} {},{y}", px(row.x) - 3.0)
     });
-    let spine = row.parent_row.filter(|_| row.kind == RowKind::Branch).map(|p| {
-        let sx = px(rows[p].x) + 4.0;
-        format!("{sx},{} {sx},{y} {},{y}", row_y(p) + 7.0, px(row.x) - 1.0)
-    });
+    let spine = row
+        .parent_row
+        .filter(|_| row.kind == RowKind::Branch)
+        .map(|p| {
+            let sx = px(rows[p].x) + 4.0;
+            format!("{sx},{} {sx},{y} {},{y}", row_y(p) + 7.0, px(row.x) - 1.0)
+        });
     let stub = match &row.end {
         End::Internal | End::Unresolved { .. } => Some(start + px(STUB)),
         _ => None,

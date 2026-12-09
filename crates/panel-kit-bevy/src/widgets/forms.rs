@@ -106,12 +106,17 @@ impl Plugin for FormPlugin {
             .init_resource::<ClaimedKeys>()
             .init_resource::<BevyTheme>()
             .add_systems(Startup, insert_chevron_image)
-            .add_systems(Update, (press_forms, key_forms).chain().before(WorkspaceKeys))
+            .add_systems(
+                Update,
+                (press_forms, key_forms).chain().before(WorkspaceKeys),
+            )
             // After the body painters, before layout: a form spawned or
             // changed this frame is laid out in it.
             .add_systems(
                 PostUpdate,
-                paint_forms.after(BodyPaint).before(bevy::ui::UiSystem::Prepare),
+                paint_forms
+                    .after(BodyPaint)
+                    .before(bevy::ui::UiSystem::Prepare),
             );
     }
 }
@@ -163,7 +168,10 @@ fn apply(
         form.set_changed();
     }
     for action in reported {
-        actions.write(FormActionEvent { form: entity, action });
+        actions.write(FormActionEvent {
+            form: entity,
+            action,
+        });
     }
 }
 
@@ -205,7 +213,12 @@ fn press_forms(
     }
     for (entity, mut form) in &mut forms {
         if form.state.focus.is_some() && !hit_forms.contains(&entity) {
-            apply(entity, &mut form, FormInput::Press(FormHit::Outside), &mut actions);
+            apply(
+                entity,
+                &mut form,
+                FormInput::Press(FormHit::Outside),
+                &mut actions,
+            );
         }
     }
 }
@@ -240,11 +253,7 @@ fn key_forms(
 }
 
 /// Repaint every form whose model, state, or theme changed.
-fn paint_forms(
-    theme: Res<BevyTheme>,
-    forms: Query<(Entity, Ref<Form>)>,
-    mut commands: Commands,
-) {
+fn paint_forms(theme: Res<BevyTheme>, forms: Query<(Entity, Ref<Form>)>, mut commands: Commands) {
     let rethemed = theme.is_changed();
     for (entity, form) in &forms {
         if !(rethemed || form.is_changed()) {
@@ -416,7 +425,10 @@ fn control(
                             Button,
                             Interaction::default(),
                             FormNode {
-                                part: Part::Stepper { field: index, delta },
+                                part: Part::Stepper {
+                                    field: index,
+                                    delta,
+                                },
                                 ..node
                             },
                             boxed(
@@ -439,7 +451,11 @@ fn control(
         }
         ControlModel::Slider { .. } => {
             let fraction = field.control.fraction().unwrap_or(0.0) as f32;
-            let rest = if field.disabled { theme.divider } else { theme.border };
+            let rest = if field.disabled {
+                theme.divider
+            } else {
+                theme.border
+            };
             cell.spawn(Node {
                 flex_grow: 1.0,
                 flex_basis: Val::Px(0.0),
@@ -475,10 +491,7 @@ fn control(
                         height: Val::Px(TRACK_H),
                         ..default()
                     };
-                    track.spawn((
-                        line(Val::ZERO, Val::Percent(100.0)),
-                        BackgroundColor(rest),
-                    ));
+                    track.spawn((line(Val::ZERO, Val::Percent(100.0)), BackgroundColor(rest)));
                     track.spawn((
                         line(Val::ZERO, Val::Percent(fraction * 100.0)),
                         BackgroundColor(tone.text),
@@ -543,7 +556,12 @@ fn control(
         }
         ControlModel::Switch { on } => {
             let (left, thumb, word, ink) = if *on {
-                (SWITCH.0 - 2.0 - SWITCH_THUMB - 1.0, tone.live, "on", tone.text)
+                (
+                    SWITCH.0 - 2.0 - SWITCH_THUMB - 1.0,
+                    tone.live,
+                    "on",
+                    tone.text,
+                )
             } else {
                 (1.0, tone.muted, "off", tone.muted)
             };
@@ -593,7 +611,10 @@ fn control(
                             Button,
                             Interaction::default(),
                             FormNode {
-                                part: Part::Choice { field: index, option },
+                                part: Part::Choice {
+                                    field: index,
+                                    option,
+                                },
                                 ..node
                             },
                             Node {
@@ -850,12 +871,19 @@ fn select(
                 } else {
                     theme.background
                 };
-                let ink = if chosen == Some(option) { theme.highlight } else { theme.text };
+                let ink = if chosen == Some(option) {
+                    theme.highlight
+                } else {
+                    theme.text
+                };
                 list.spawn((
                     Button,
                     Interaction::default(),
                     FormNode {
-                        part: Part::Choice { field: index, option },
+                        part: Part::Choice {
+                            field: index,
+                            option,
+                        },
                         ..node
                     },
                     Node {
@@ -934,7 +962,12 @@ mod tests {
                 field("drain", ControlModel::Checkbox { checked: false }),
                 field(
                     "load",
-                    ControlModel::Slider { value: 50.0, min: 0.0, max: 100.0, step: 10.0 },
+                    ControlModel::Slider {
+                        value: 50.0,
+                        min: 0.0,
+                        max: 100.0,
+                        step: 10.0,
+                    },
                 ),
                 field(
                     "region",
@@ -957,9 +990,12 @@ mod tests {
         app.add_plugins(FormPlugin);
         let parent = app.world_mut().spawn(Node::default()).id();
         let mut root = Entity::PLACEHOLDER;
-        app.world_mut().commands().entity(parent).with_children(|children| {
-            root = spawn(children, &BevyTheme::default(), Form::new(model()));
-        });
+        app.world_mut()
+            .commands()
+            .entity(parent)
+            .with_children(|children| {
+                root = spawn(children, &BevyTheme::default(), Form::new(model()));
+            });
         app.update();
         (app, root)
     }
@@ -974,20 +1010,23 @@ mod tests {
 
     fn press(app: &mut App, target: Part) {
         let entity = part(app, target);
-        *app.world_mut().get_mut::<Interaction>(entity).expect("pressable part") =
-            Interaction::Pressed;
+        *app.world_mut()
+            .get_mut::<Interaction>(entity)
+            .expect("pressable part") = Interaction::Pressed;
         app.update();
     }
 
     fn key(app: &mut App, key_code: KeyCode, logical_key: BevyKey) {
-        app.world_mut().resource_mut::<Events<KeyboardInput>>().send(KeyboardInput {
-            key_code,
-            logical_key,
-            state: ButtonState::Pressed,
-            text: None,
-            repeat: false,
-            window: Entity::PLACEHOLDER,
-        });
+        app.world_mut()
+            .resource_mut::<Events<KeyboardInput>>()
+            .send(KeyboardInput {
+                key_code,
+                logical_key,
+                state: ButtonState::Pressed,
+                text: None,
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            });
         app.update();
     }
 
@@ -1015,7 +1054,10 @@ mod tests {
 
         assert_eq!(
             actions(&mut app),
-            [FormAction::Changed { id: "drain".into(), value: FieldValue::Bool(true) }]
+            [FormAction::Changed {
+                id: "drain".into(),
+                value: FieldValue::Bool(true)
+            }]
         );
         assert_eq!(form(&app, root).state.focus, Some(1));
     }
@@ -1025,38 +1067,70 @@ mod tests {
         let (mut app, root) = app_with_form();
         press(&mut app, Part::Control(3));
         assert_eq!(form(&app, root).state.popup(), Some(3));
-        assert!(texts(&mut app).contains(&"IAD".to_owned()), "the open list paints its options");
+        assert!(
+            texts(&mut app).contains(&"IAD".to_owned()),
+            "the open list paints its options"
+        );
 
-        press(&mut app, Part::Choice { field: 3, option: 1 });
+        press(
+            &mut app,
+            Part::Choice {
+                field: 3,
+                option: 1,
+            },
+        );
         assert_eq!(
             actions(&mut app),
-            [FormAction::Changed { id: "region".into(), value: FieldValue::Choice("iad".into()) }]
+            [FormAction::Changed {
+                id: "region".into(),
+                value: FieldValue::Choice("iad".into())
+            }]
         );
         assert_eq!(form(&app, root).state.popup(), None);
         let painted = texts(&mut app);
-        assert!(painted.contains(&"IAD".to_owned()), "the trigger shows the choice: {painted:?}");
-        assert!(!painted.contains(&"PDX".to_owned()), "the list is gone: {painted:?}");
+        assert!(
+            painted.contains(&"IAD".to_owned()),
+            "the trigger shows the choice: {painted:?}"
+        );
+        assert!(
+            !painted.contains(&"PDX".to_owned()),
+            "the list is gone: {painted:?}"
+        );
     }
 
     #[test]
     fn a_focused_form_takes_bare_keys_and_leaves_shortcuts_to_the_workspace() {
         let (mut app, root) = app_with_form();
         key(&mut app, KeyCode::KeyM, BevyKey::Character("m".into()));
-        assert!(app.world().resource::<ClaimedKeys>().0.is_empty(), "nothing is focused yet");
+        assert!(
+            app.world().resource::<ClaimedKeys>().0.is_empty(),
+            "nothing is focused yet"
+        );
 
         press(&mut app, Part::Track(2));
         actions(&mut app);
         key(&mut app, KeyCode::ArrowRight, BevyKey::ArrowRight);
-        assert_eq!(app.world().resource::<ClaimedKeys>().0, [0], "the arrow is the slider's");
+        assert_eq!(
+            app.world().resource::<ClaimedKeys>().0,
+            [0],
+            "the arrow is the slider's"
+        );
         assert_eq!(actions(&mut app).len(), 1, "one step");
 
         key(&mut app, KeyCode::KeyM, BevyKey::Character("m".into()));
-        assert_eq!(app.world().resource::<ClaimedKeys>().0, [0], "a stray key is swallowed");
+        assert_eq!(
+            app.world().resource::<ClaimedKeys>().0,
+            [0],
+            "a stray key is swallowed"
+        );
         assert!(actions(&mut app).is_empty());
 
         key(&mut app, KeyCode::ControlLeft, BevyKey::Control);
         key(&mut app, KeyCode::KeyM, BevyKey::Character("m".into()));
-        assert!(app.world().resource::<ClaimedKeys>().0.is_empty(), "ctrl-m is a shortcut");
+        assert!(
+            app.world().resource::<ClaimedKeys>().0.is_empty(),
+            "ctrl-m is a shortcut"
+        );
         assert_eq!(form(&app, root).state.focus, Some(2));
     }
 
@@ -1079,7 +1153,10 @@ mod tests {
             form(&app, root).model.fields[0].control.value(),
             Some(FieldValue::Text("pdx ".into()))
         );
-        assert!(texts(&mut app).contains(&"pdx ".to_owned()), "the box repaints the value");
+        assert!(
+            texts(&mut app).contains(&"pdx ".to_owned()),
+            "the box repaints the value"
+        );
     }
 
     #[test]

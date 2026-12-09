@@ -38,12 +38,20 @@ struct PolylineLayer;
 
 /// Shared x span across every point, widened by one unit when flat.
 fn x_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    span(series.iter().flat_map(|item| item.points.iter().map(|point| point.0)))
+    span(
+        series
+            .iter()
+            .flat_map(|item| item.points.iter().map(|point| point.0)),
+    )
 }
 
 /// Shared y span across every point, widened by one unit when flat.
 fn y_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    span(series.iter().flat_map(|item| item.points.iter().map(|point| point.1)))
+    span(
+        series
+            .iter()
+            .flat_map(|item| item.points.iter().map(|point| point.1)),
+    )
 }
 
 fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
@@ -153,7 +161,10 @@ pub fn spawn(
                         })
                         .with_children(|scale| {
                             let label = styled_text(scale, unit_text(bound, unit), axis_label());
-                            scale.commands().entity(label).insert(TextLayout::new_with_no_wrap());
+                            scale
+                                .commands()
+                                .entity(label)
+                                .insert(TextLayout::new_with_no_wrap());
                         });
                     }
                     plot.spawn((
@@ -218,7 +229,10 @@ pub fn spawn(
                                     BackgroundColor(tints[index % tints.len()]),
                                 ));
                                 let name = styled_text(entry, item.name, small(0.64));
-                                entry.commands().entity(name).insert(TextLayout::new_with_no_wrap());
+                                entry
+                                    .commands()
+                                    .entity(name)
+                                    .insert(TextLayout::new_with_no_wrap());
                             });
                     }
                 });
@@ -259,7 +273,9 @@ fn paint_polylines(
         let image = raster::rgba_image(size, pixels);
         let handle = images.add(image);
         for layer in children.iter().filter(|child| layers.contains(*child)) {
-            commands.entity(layer).insert(ImageNode::new(handle.clone()));
+            commands
+                .entity(layer)
+                .insert(ImageNode::new(handle.clone()));
         }
     }
 }
@@ -416,7 +432,9 @@ mod tests {
         let theme = theme();
         let mut world = paint(&theme, activity(), "ms");
 
-        let figures = nodes(&mut world, |node| node.row_gap == Val::Px(theme.metrics.rem(0.4)));
+        let figures = nodes(&mut world, |node| {
+            node.row_gap == Val::Px(theme.metrics.rem(0.4))
+        });
         assert_eq!(figures.len(), 1);
         assert_eq!(figures[0].flex_direction, FlexDirection::Column);
         assert_eq!(figures[0].width, Val::Percent(100.0));
@@ -441,7 +459,10 @@ mod tests {
         let shown: Vec<&str> = labels.iter().map(|label| label.0.as_str()).collect();
         assert_eq!(shown, ["34.30 ms", "14.75 ms", "0", "4.70"]);
         for (_, _, line_height, color) in &labels {
-            assert!(matches!(line_height, LineHeight::RelativeToFont(v) if *v == 1.0), "{line_height:?}");
+            assert!(
+                matches!(line_height, LineHeight::RelativeToFont(v) if *v == 1.0),
+                "{line_height:?}"
+            );
             assert_eq!(*color, theme.text_muted);
         }
     }
@@ -471,7 +492,9 @@ mod tests {
         assert_eq!(legends.len(), 1);
         assert_eq!(legends[0].row_gap, Val::Px(theme.metrics.rem(0.15)));
         assert_eq!(legends[0].column_gap, Val::Px(theme.metrics.rem(0.6)));
-        let entries = nodes(&mut world, |node| node.column_gap == Val::Px(theme.metrics.rem(0.3)));
+        let entries = nodes(&mut world, |node| {
+            node.column_gap == Val::Px(theme.metrics.rem(0.3))
+        });
         assert_eq!(entries.len(), 2);
 
         let mut query = world.query::<(Entity, &Node, &BackgroundColor)>();
@@ -566,7 +589,10 @@ mod tests {
     #[test]
     fn stroke_covers_one_and_a_half_logical_pixels() {
         let column_alpha = |pixels: &[u8]| -> f32 {
-            (0..20).map(|y| f32::from(alpha_at(pixels, 40, 20, y))).sum::<f32>() / 255.0
+            (0..20)
+                .map(|y| f32::from(alpha_at(pixels, 40, 20, y)))
+                .sum::<f32>()
+                / 255.0
         };
         assert!((column_alpha(&flat_line(STROKE_PX)) - STROKE_PX).abs() < 0.02);
         // Scale factor 2: the same stroke is 3 physical pixels.
@@ -592,7 +618,10 @@ mod tests {
             UVec2::new(40, 20),
             STROKE_PX,
         );
-        assert!(alpha_at(&rising, 40, 1, 19) > 0, "low y paints at the bottom");
+        assert!(
+            alpha_at(&rising, 40, 1, 19) > 0,
+            "low y paints at the bottom"
+        );
         assert_eq!(alpha_at(&rising, 40, 1, 0), 0);
         assert!(alpha_at(&rising, 40, 38, 0) > 0, "high y paints at the top");
     }

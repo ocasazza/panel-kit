@@ -49,11 +49,19 @@ pub fn open(files: &[(String, String)]) -> Result<Opened, String> {
     let find = |ext: &str| files.iter().find(|(name, _)| name.ends_with(ext));
     if let Some((name, text)) = find(".dot") {
         let graph = tlc::read_dot(text).map_err(|e| format!("{name}: {e}"))?;
-        let names: HashMap<String, String> =
-            find(".tla").map(|(_, t)| tlc::names_from_tla(t)).unwrap_or_default();
+        let names: HashMap<String, String> = find(".tla")
+            .map(|(_, t)| tlc::names_from_tla(t))
+            .unwrap_or_default();
         let rename = |_: &str, v: &str| names.get(v).cloned().unwrap_or_else(|| v.to_owned());
         let title = find(".tla").map_or(stem(name), |(n, _)| stem(n));
-        let p = tlc::project(&graph, &tlc::Options { name: title, regions: None, rename: &rename });
+        let p = tlc::project(
+            &graph,
+            &tlc::Options {
+                name: title,
+                regions: None,
+                rename: &rename,
+            },
+        );
         let check = p.check(&graph);
         let script = p.cover(&graph, &check, COVER_LIMIT);
         let mut note = format!(
@@ -66,10 +74,17 @@ pub fn open(files: &[(String, String)]) -> Result<Opened, String> {
         );
         for &i in check.missing.iter().take(8) {
             let e = &graph.edges[i];
-            note.push_str(&format!("\nmissing: {} from {}", e.action, p.leaves(&graph, e.from).join(", ")));
+            note.push_str(&format!(
+                "\nmissing: {} from {}",
+                e.action,
+                p.leaves(&graph, e.from).join(", ")
+            ));
         }
         for (s, label, _) in check.extra.iter().take(8) {
-            note.push_str(&format!("\nextra: {label} from {}", p.leaves(&graph, *s).join(", ")));
+            note.push_str(&format!(
+                "\nextra: {label} from {}",
+                p.leaves(&graph, *s).join(", ")
+            ));
         }
         return Ok(Opened {
             name: title.to_owned(),
@@ -85,14 +100,27 @@ pub fn open(files: &[(String, String)]) -> Result<Opened, String> {
             .into_iter()
             .next()
             .ok_or_else(|| format!("{name}: no statechart"))?;
-        return Ok(Opened { name: chart.name.clone(), chart, script: Vec::new(), note: None, exact: true });
+        return Ok(Opened {
+            name: chart.name.clone(),
+            chart,
+            script: Vec::new(),
+            note: None,
+            exact: true,
+        });
     }
     if let Some((name, text)) = find(".json") {
-        let (chart, script) = match serde_json::from_str::<Json>(text).map_err(|e| format!("{name}: {e}"))? {
-            Json::Scripted { chart, script } => (chart, script),
-            Json::Bare(chart) => (chart, Vec::new()),
-        };
-        return Ok(Opened { name: chart.name.clone(), chart, script, note: None, exact: true });
+        let (chart, script) =
+            match serde_json::from_str::<Json>(text).map_err(|e| format!("{name}: {e}"))? {
+                Json::Scripted { chart, script } => (chart, script),
+                Json::Bare(chart) => (chart, Vec::new()),
+            };
+        return Ok(Opened {
+            name: chart.name.clone(),
+            chart,
+            script,
+            note: None,
+            exact: true,
+        });
     }
     Err("open a TLC .dot dump (with its .tla), a .qmodel or a Statechart .json".to_owned())
 }

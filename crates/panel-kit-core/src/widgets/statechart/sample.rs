@@ -25,9 +25,7 @@ pub struct Sample {
 }
 
 fn first(text: &str) -> Statechart {
-    qmodel::read(text)
-        .expect("bundled sample parses")
-        .remove(0)
+    qmodel::read(text).expect("bundled sample parses").remove(0)
 }
 
 /// Every sample.
@@ -37,7 +35,9 @@ pub const ALL: [Sample; 4] = [
         chart: || first(TOASTER),
         // BAKE then OPEN/CLOSE: shallow history restores heating, whose
         // initial transition picks toasting, not baking.
-        script: &["BAKE", "OPEN", "CLOSE", "BAKE", "OFF", "OPEN", "CLOSE", "TOAST"],
+        script: &[
+            "BAKE", "OPEN", "CLOSE", "BAKE", "OFF", "OPEN", "CLOSE", "TOAST",
+        ],
     },
     Sample {
         name: "pelican",
@@ -105,7 +105,10 @@ fn state(name: &str, parent: Option<&str>, initial: Option<&str>, trans: Vec<Tra
     State {
         name: name.to_owned(),
         parent: parent.map(str::to_owned),
-        initial: initial.map(|target| Initial { target: target.to_owned(), action: None }),
+        initial: initial.map(|target| Initial {
+            target: target.to_owned(),
+            action: None,
+        }),
         trans,
         ..State::default()
     }
@@ -114,7 +117,10 @@ fn state(name: &str, parent: Option<&str>, initial: Option<&str>, trans: Vec<Tra
 fn tran(trig: &str, target: &str) -> Tran {
     Tran {
         trig: trig.to_owned(),
-        target: Some(Target { state: target.to_owned(), via_history: false }),
+        target: Some(Target {
+            state: target.to_owned(),
+            via_history: false,
+        }),
         ..Tran::default()
     }
 }
@@ -123,17 +129,18 @@ fn tran(trig: &str, target: &str) -> Tran {
 /// status, its approval record and its resolution. One signal moves every
 /// region that handles it.
 pub fn ticket() -> Statechart {
-    let mut ticket = state(
-        "Ticket",
-        None,
-        None,
-        vec![tran("Archive", "archived")],
-    );
+    let mut ticket = state("Ticket", None, None, vec![tran("Archive", "archived")]);
     ticket.parallel = true;
-    ticket.history = Some(History { kind: HistoryKind::Deep, target: None });
+    ticket.history = Some(History {
+        kind: HistoryKind::Deep,
+        target: None,
+    });
     let restore = Tran {
         trig: "Restore".to_owned(),
-        target: Some(Target { state: "Ticket".to_owned(), via_history: true }),
+        target: Some(Target {
+            state: "Ticket".to_owned(),
+            via_history: true,
+        }),
         ..Tran::default()
     };
     let held = Tran {
@@ -143,32 +150,99 @@ pub fn ticket() -> Statechart {
     };
     Statechart {
         name: "Ticket".to_owned(),
-        initial: Some(Initial { target: "Ticket".to_owned(), action: None }),
+        initial: Some(Initial {
+            target: "Ticket".to_owned(),
+            action: None,
+        }),
         states: vec![
             ticket,
             state("Request", Some("Ticket"), Some("noRequest"), vec![]),
-            state("noRequest", Some("Request"), None, vec![tran("Create", "open")]),
-            state("open", Some("Request"), None, vec![tran("Resolve", "closed"), tran("Withdraw", "closed")]),
-            state("closed", Some("Request"), None, vec![tran("SendForReview", "open")]),
+            state(
+                "noRequest",
+                Some("Request"),
+                None,
+                vec![tran("Create", "open")],
+            ),
+            state(
+                "open",
+                Some("Request"),
+                None,
+                vec![tran("Resolve", "closed"), tran("Withdraw", "closed")],
+            ),
+            state(
+                "closed",
+                Some("Request"),
+                None,
+                vec![tran("SendForReview", "open")],
+            ),
             state("Status", Some("Ticket"), Some("notRaised"), vec![]),
-            state("notRaised", Some("Status"), None, vec![tran("Create", "waiting")]),
+            state(
+                "notRaised",
+                Some("Status"),
+                None,
+                vec![tran("Create", "waiting")],
+            ),
             state(
                 "raised",
                 Some("Status"),
                 Some("waiting"),
-                vec![tran("Resolve", "resolved"), tran("Withdraw", "canceled"), tran("AddToBacklog", "parked")],
+                vec![
+                    tran("Resolve", "resolved"),
+                    tran("Withdraw", "canceled"),
+                    tran("AddToBacklog", "parked"),
+                ],
             ),
-            state("waiting", Some("raised"), None, vec![tran("StartWork", "working")]),
-            state("working", Some("raised"), None, vec![tran("WaitForCustomer", "waiting")]),
-            state("parked", Some("raised"), None, vec![tran("StartWork", "working")]),
-            state("resolved", Some("Status"), None, vec![tran("SendForReview", "working")]),
-            state("canceled", Some("Status"), None, vec![tran("SendForReview", "working")]),
+            state(
+                "waiting",
+                Some("raised"),
+                None,
+                vec![tran("StartWork", "working")],
+            ),
+            state(
+                "working",
+                Some("raised"),
+                None,
+                vec![tran("WaitForCustomer", "waiting")],
+            ),
+            state(
+                "parked",
+                Some("raised"),
+                None,
+                vec![tran("StartWork", "working")],
+            ),
+            state(
+                "resolved",
+                Some("Status"),
+                None,
+                vec![tran("SendForReview", "working")],
+            ),
+            state(
+                "canceled",
+                Some("Status"),
+                None,
+                vec![tran("SendForReview", "working")],
+            ),
             state("Approval", Some("Ticket"), Some("notRequested"), vec![]),
-            state("notRequested", Some("Approval"), None, vec![tran("AskApprovals", "pending")]),
-            state("pending", Some("Approval"), None, vec![tran("ApproverDecides", "decided"), held]),
+            state(
+                "notRequested",
+                Some("Approval"),
+                None,
+                vec![tran("AskApprovals", "pending")],
+            ),
+            state(
+                "pending",
+                Some("Approval"),
+                None,
+                vec![tran("ApproverDecides", "decided"), held],
+            ),
             state("decided", Some("Approval"), None, vec![]),
             state("Resolution", Some("Ticket"), Some("unset"), vec![]),
-            state("unset", Some("Resolution"), None, vec![tran("Resolve", "set"), tran("Withdraw", "set")]),
+            state(
+                "unset",
+                Some("Resolution"),
+                None,
+                vec![tran("Resolve", "set"), tran("Withdraw", "set")],
+            ),
             state("set", Some("Resolution"), None, vec![]),
             state("archived", None, None, vec![restore]),
         ],

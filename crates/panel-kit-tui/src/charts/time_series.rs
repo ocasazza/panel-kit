@@ -85,8 +85,14 @@ fn time_x_axis(bounds: TimeBounds, t: &ResolvedTuiTheme) -> Axis<'static> {
     Axis::default()
         .bounds([bounds.x_min, bounds.x_max])
         .labels([
-            Span::styled(format!("{:.0}s", bounds.x_min), Style::default().fg(t.text_muted)),
-            Span::styled(format!("{:.0}s", bounds.x_max), Style::default().fg(t.text_muted)),
+            Span::styled(
+                format!("{:.0}s", bounds.x_min),
+                Style::default().fg(t.text_muted),
+            ),
+            Span::styled(
+                format!("{:.0}s", bounds.x_max),
+                Style::default().fg(t.text_muted),
+            ),
         ])
         .style(Style::default().fg(t.border))
 }

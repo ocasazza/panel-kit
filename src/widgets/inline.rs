@@ -1,5 +1,5 @@
 //! Paint spec-authored panel content: every `ContentSpec` whose values are
-//! inline, through [`content_view`](super::content_view). Host-bound content
+//! inline, through [`content_view`]. Host-bound content
 //! (`DataSource::Binding`, custom and editor bodies) is the host's to paint.
 
 use dioxus::prelude::*;
@@ -21,24 +21,46 @@ use super::content_view;
 pub fn inline_content(id: &str, content: &ContentSpec) -> Option<Element> {
     Some(match content {
         ContentSpec::Custom { .. } | ContentSpec::Editor { .. } => return None,
-        ContentSpec::Text { source: DataSource::Inline { value }, scroll } => {
-            paint_text(&value.text, *scroll)
-        }
-        ContentSpec::Badges { source: DataSource::Inline { value } } => paint_badges(value),
-        ContentSpec::Table { source: DataSource::Inline { value } } => paint_table(id, value),
-        ContentSpec::TimeSeries { source: DataSource::Inline { value }, unit } => {
-            paint_series(value, unit)
-        }
-        ContentSpec::Gauges { source: DataSource::Inline { value } } => paint_gauges(value),
-        ContentSpec::Flamegraph { source: DataSource::Inline { value } } => paint_flamegraph(value),
-        ContentSpec::Boxplot { source: DataSource::Inline { value } } => paint_boxplot(value),
-        ContentSpec::Meter { source: DataSource::Inline { value } } => paint_meter(value),
-        ContentSpec::Status { source: DataSource::Inline { value } } => paint_status(value),
-        ContentSpec::Spinner { label: DataSource::Inline { value } } => paint_spinner(value),
-        ContentSpec::External { component, source: DataSource::Inline { value }, layout } => {
-            paint_external(component, "", layout, value)
-        }
-        ContentSpec::Form { source: DataSource::Inline { value } } => rsx! {
+        ContentSpec::Text {
+            source: DataSource::Inline { value },
+            scroll,
+        } => paint_text(&value.text, *scroll),
+        ContentSpec::Badges {
+            source: DataSource::Inline { value },
+        } => paint_badges(value),
+        ContentSpec::Table {
+            source: DataSource::Inline { value },
+        } => paint_table(id, value),
+        ContentSpec::TimeSeries {
+            source: DataSource::Inline { value },
+            unit,
+        } => paint_series(value, unit),
+        ContentSpec::Gauges {
+            source: DataSource::Inline { value },
+        } => paint_gauges(value),
+        ContentSpec::Flamegraph {
+            source: DataSource::Inline { value },
+        } => paint_flamegraph(value),
+        ContentSpec::Boxplot {
+            source: DataSource::Inline { value },
+        } => paint_boxplot(value),
+        ContentSpec::Meter {
+            source: DataSource::Inline { value },
+        } => paint_meter(value),
+        ContentSpec::Status {
+            source: DataSource::Inline { value },
+        } => paint_status(value),
+        ContentSpec::Spinner {
+            label: DataSource::Inline { value },
+        } => paint_spinner(value),
+        ContentSpec::External {
+            component,
+            source: DataSource::Inline { value },
+            layout,
+        } => paint_external(component, "", layout, value),
+        ContentSpec::Form {
+            source: DataSource::Inline { value },
+        } => rsx! {
             InlineForm { id: format!("pk-form-{id}"), seed: value.clone() }
         },
         _ => return None,
@@ -75,7 +97,10 @@ pub(crate) fn paint_external(
             component,
             binding,
             layout,
-            graph: GraphView { nodes: &graph.nodes, edges: &graph.edges },
+            graph: GraphView {
+                nodes: &graph.nodes,
+                edges: &graph.edges,
+            },
         },
         0,
         noop_badge_action(),
@@ -90,7 +115,10 @@ pub(crate) fn paint_badges(specs: &[BadgeSpec]) -> Element {
 fn paint_table(owner: &str, table: &TableModel) -> Element {
     super::table::table(
         owner,
-        TableView { columns: &table.columns, rows: &table.rows.iter().collect::<Vec<_>>() },
+        TableView {
+            columns: &table.columns,
+            rows: &table.rows.iter().collect::<Vec<_>>(),
+        },
         None,
     )
 }
@@ -98,9 +126,19 @@ fn paint_table(owner: &str, table: &TableModel) -> Element {
 pub(crate) fn paint_series(series: &[SeriesModel], unit: &str) -> Element {
     let views: Vec<SeriesView<'_>> = series
         .iter()
-        .map(|model| SeriesView { name: &model.name, points: &model.points })
+        .map(|model| SeriesView {
+            name: &model.name,
+            points: &model.points,
+        })
         .collect();
-    content_view(ContentView::TimeSeries { series: &views, unit }, 0, noop_badge_action())
+    content_view(
+        ContentView::TimeSeries {
+            series: &views,
+            unit,
+        },
+        0,
+        noop_badge_action(),
+    )
 }
 
 pub(crate) fn paint_gauges(gauges: &[GaugeModel]) -> Element {

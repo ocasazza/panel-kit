@@ -52,10 +52,9 @@ use serde::{Deserialize, Serialize};
 
 pub use panel::{CatalogError, PanelCatalog, PanelKey, PanelMeta, SpecPanelId};
 pub use spec::{
-    BackendKind, BindingManifest, Charset, ChromeSpec, ContentKind, InputSpec,
-    LayoutSpec, PanelProviderDeclaration, PanelSpec, PersistenceSpec, ResolvedWorkspace,
-    SpecDiagnostic, SpecErrors, SurfaceSpec, TileLayoutSpec, WindowSpec, WorkspaceSpec,
-    WORKSPACE_SPEC_VERSION,
+    BackendKind, BindingManifest, Charset, ChromeSpec, ContentKind, InputSpec, LayoutSpec,
+    PanelProviderDeclaration, PanelSpec, PersistenceSpec, ResolvedWorkspace, SpecDiagnostic,
+    SpecErrors, SurfaceSpec, TileLayoutSpec, WindowSpec, WorkspaceSpec, WORKSPACE_SPEC_VERSION,
 };
 
 /// The app's panel identifier — typically a fieldless enum.

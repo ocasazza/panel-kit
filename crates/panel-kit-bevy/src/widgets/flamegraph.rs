@@ -161,7 +161,12 @@ mod tests {
     use super::*;
 
     fn span(label: &str, depth: u16, value: f64) -> FlameSpanModel {
-        FlameSpanModel { label: label.into(), depth, value, color: None }
+        FlameSpanModel {
+            label: label.into(),
+            depth,
+            value,
+            color: None,
+        }
     }
 
     fn app_for(theme: BevyTheme, spans: Vec<FlameSpanModel>) -> App {
@@ -177,7 +182,10 @@ mod tests {
     }
 
     fn children_of(world: &World, entity: Entity) -> Vec<Entity> {
-        world.get::<Children>(entity).map(|c| c.to_vec()).unwrap_or_default()
+        world
+            .get::<Children>(entity)
+            .map(|c| c.to_vec())
+            .unwrap_or_default()
     }
 
     /// `(wrapper, spacer, frame)` per span in order.
@@ -237,7 +245,10 @@ mod tests {
     #[test]
     fn geometry_follows_theme_rem() {
         let theme = themed();
-        let mut app = app_for(theme.clone(), vec![span("root", 0, 1.0), span("kid", 2, 1.0)]);
+        let mut app = app_for(
+            theme.clone(),
+            vec![span("root", 0, 1.0), span("kid", 2, 1.0)],
+        );
         let world = app.world_mut();
         let rows = lines(world);
         let size = theme.metrics.rem(0.68);
@@ -250,7 +261,10 @@ mod tests {
         assert_eq!(frame.column_gap, Val::Px(theme.metrics.rem(0.5)));
         assert_eq!(
             frame.padding,
-            UiRect::axes(Val::Px(theme.metrics.rem(0.35)), Val::Px(theme.metrics.rem(0.05)))
+            UiRect::axes(
+                Val::Px(theme.metrics.rem(0.35)),
+                Val::Px(theme.metrics.rem(0.05))
+            )
         );
         assert_eq!(frame.border, UiRect::left(Val::Px(2.0)));
         let clip = children_of(world, rows[1].2)[0];
@@ -267,7 +281,12 @@ mod tests {
             theme.clone(),
             vec![
                 span("plain", 0, 1.0),
-                FlameSpanModel { label: "hot".into(), depth: 0, value: 1.0, color: Some((200, 0, 0)) },
+                FlameSpanModel {
+                    label: "hot".into(),
+                    depth: 0,
+                    value: 1.0,
+                    color: Some((200, 0, 0)),
+                },
             ],
         );
         let world = app.world_mut();
@@ -275,15 +294,25 @@ mod tests {
 
         let accent = world.get::<BorderColor>(rows[0].2).unwrap().0;
         assert_eq!(accent, theme.highlight);
-        let fill = world.get::<BackgroundColor>(rows[0].2).unwrap().0.to_srgba();
+        let fill = world
+            .get::<BackgroundColor>(rows[0].2)
+            .unwrap()
+            .0
+            .to_srgba();
         let (h, b) = (theme.highlight.to_srgba(), theme.background.to_srgba());
         assert!((fill.green - (b.green + (h.green - b.green) * 0.35)).abs() < 1e-6);
-        assert_eq!(world.get::<BorderColor>(rows[1].2).unwrap().0, Color::srgb_u8(200, 0, 0));
+        assert_eq!(
+            world.get::<BorderColor>(rows[1].2).unwrap().0,
+            Color::srgb_u8(200, 0, 0)
+        );
 
         let parts = children_of(world, rows[0].2);
         let label = children_of(world, parts[0])[0];
         assert_eq!(world.get::<TextColor>(label).unwrap().0, theme.text);
-        assert_eq!(world.get::<TextColor>(parts[1]).unwrap().0, theme.text_muted);
+        assert_eq!(
+            world.get::<TextColor>(parts[1]).unwrap().0,
+            theme.text_muted
+        );
     }
 
     /// The value prints as the raw `f64` Display string, like the web.

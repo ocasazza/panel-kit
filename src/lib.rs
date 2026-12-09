@@ -184,10 +184,10 @@ pub mod input;
 pub mod keepalive;
 #[cfg(feature = "web-runtime")]
 pub mod loading;
-#[cfg(feature = "spec-plan")]
-pub mod spec_plan;
 #[cfg(feature = "web-runtime")]
 pub mod section_view;
+#[cfg(feature = "spec-plan")]
+pub mod spec_plan;
 #[cfg(feature = "web-runtime")]
 pub mod spec_workspace;
 #[cfg(feature = "web-runtime")]
