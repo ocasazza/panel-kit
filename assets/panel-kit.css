@@ -1613,7 +1613,9 @@ button { font-family:var(--mono); }
    collapse in a short container. */
 .pk-dt { gap:.3rem; }
 .pk-dt-bar { display:flex; align-items:center; gap:.5rem; }
-.pk-dt-filter { flex:1; min-width:0; background:var(--color-background); color:var(--color-text);
+/* min-height: the quick filter is a control like the dock chips; a theme that
+   raises --hit-min (44px touch targets) raises it too. */
+.pk-dt-filter { flex:1; min-width:0; min-height:var(--hit-min); background:var(--color-background); color:var(--color-text);
   border:1px solid var(--color-border); font-family:var(--mono); font-size:12px; padding:.15rem .35rem; }
 .pk-dt-filter:focus-visible { outline:1px solid var(--color-focus-ring); }
 .pk-dt-count { color:var(--color-text-muted); font-size:.7rem; white-space:nowrap; }
