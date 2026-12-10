@@ -141,11 +141,18 @@ pub fn spawn(
                     ..default()
                 })
                 .with_children(|plot| {
-                    // Max and min share grid cell 1/1, as `.pk-chart-scale` does.
-                    for bound in ys.map(|(lo, hi)| [hi, lo]).into_iter().flatten() {
+                    // Max and min share grid cell 1/1, as `.pk-chart-scale` does:
+                    // max reads at the top of it, min at the bottom.
+                    let bounds = ys.map(|(lo, hi)| {
+                        [
+                            (hi, JustifyContent::FlexStart),
+                            (lo, JustifyContent::FlexEnd),
+                        ]
+                    });
+                    for (bound, justify_content) in bounds.into_iter().flatten() {
                         plot.spawn(Node {
                             flex_direction: FlexDirection::Column,
-                            justify_content: JustifyContent::SpaceBetween,
+                            justify_content,
                             align_items: AlignItems::FlexEnd,
                             grid_row: GridPlacement::start(1),
                             grid_column: GridPlacement::start(1),
@@ -447,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn scale_labels_share_one_grid_cell_right_aligned() {
+    fn scale_labels_share_one_grid_cell_right_aligned_max_top_min_bottom() {
         let theme = theme();
         let mut world = paint(&theme, activity(), "ms");
 
@@ -455,11 +462,20 @@ mod tests {
             node.grid_column == GridPlacement::start(1) && node.grid_row == GridPlacement::start(1)
         });
         assert_eq!(scales.len(), 2);
-        for scale in scales {
+        for scale in &scales {
             assert_eq!(scale.flex_direction, FlexDirection::Column);
-            assert_eq!(scale.justify_content, JustifyContent::SpaceBetween);
             assert_eq!(scale.align_items, AlignItems::FlexEnd);
         }
+        let mut ends: Vec<_> = scales
+            .iter()
+            .map(|scale| format!("{:?}", scale.justify_content))
+            .collect();
+        ends.sort();
+        assert_eq!(
+            ends,
+            ["FlexEnd", "FlexStart"],
+            "one label at each end of the cell"
+        );
     }
 
     #[test]
