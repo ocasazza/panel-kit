@@ -12,16 +12,15 @@
 #[path = "../examples/support/canary_content.rs"]
 mod fixtures;
 
-use dioxus::prelude::*;
 use crate::widgets::inline::{
     inline_content, paint_badges, paint_boxplot, paint_custom, paint_external, paint_flamegraph,
     paint_gauges, paint_meter, paint_series, paint_spinner, paint_status, paint_text,
 };
 use crate::PanelHeaderButton;
+use dioxus::prelude::*;
 use panel_kit_core::badge::{BadgeClickKind, BadgeKind, BadgeSpec};
 use panel_kit_core::frame::{FrameStatus, PanelProjection, Placement, ProjectedFrame};
 use panel_kit_core::reducer::{HitTarget, PanelPart, Snapshot, WorkspaceEvent};
-use panel_kit_core::{PointerButton, PointerEventKind};
 use panel_kit_core::spec::{PanelSpec, ResolvedWorkspace};
 use panel_kit_core::widgets::charts::{BoxItemModel, FlameSpanModel, GaugeModel, SeriesModel};
 use panel_kit_core::widgets::data_table::ColumnKind;
@@ -34,6 +33,7 @@ use panel_kit_core::widgets::table::{
 };
 use panel_kit_core::widgets::{ContentSpec, DataSource};
 use panel_kit_core::SpecPanelId;
+use panel_kit_core::{PointerButton, PointerEventKind};
 
 /// Host-supplied content for one provider-backed (`DataSource::Binding`) id.
 ///
@@ -98,7 +98,15 @@ pub fn workspace_contents_kept(
         frame,
         crate::keepalive::spec_keep_mounted(resolved, &resolved.catalog),
         |panel, _meta, _hidden| {
-            panel_section(panel, resolved, emit, header_clicks, binding, show_header, show_lights)
+            panel_section(
+                panel,
+                resolved,
+                emit,
+                header_clicks,
+                binding,
+                show_header,
+                show_lights,
+            )
         },
     )
 }
@@ -178,8 +186,15 @@ fn panel_pointer_event(
 ) -> WorkspaceEvent<SpecPanelId> {
     let coords = event.client_coordinates();
     WorkspaceEvent::Pointer {
-        target: HitTarget::Panel { key, part: PanelPart::Surface },
-        event: panel_kit_core::PointerEvent { kind, x: coords.x, y: coords.y },
+        target: HitTarget::Panel {
+            key,
+            part: PanelPart::Surface,
+        },
+        event: panel_kit_core::PointerEvent {
+            kind,
+            x: coords.x,
+            y: coords.y,
+        },
     }
 }
 
@@ -257,11 +272,11 @@ fn render_content(
 ) -> Element {
     let content = &spec.content;
     match content {
-        ContentSpec::Custom { binding: id } => {
-            render_custom(id, spec, maximized, header_clicks)
-                .unwrap_or_else(|| binding(id, content))
-        }
-        ContentSpec::Table { source: DataSource::Inline { value } } => paint_table(&spec.id, value),
+        ContentSpec::Custom { binding: id } => render_custom(id, spec, maximized, header_clicks)
+            .unwrap_or_else(|| binding(id, content)),
+        ContentSpec::Table {
+            source: DataSource::Inline { value },
+        } => paint_table(&spec.id, value),
         _ => inline_content(&spec.id, content)
             .unwrap_or_else(|| binding(content.binding().unwrap_or_default(), content)),
     }
@@ -289,9 +304,9 @@ pub fn canary_content(id: &str, content: &ContentSpec) -> Element {
             multiline,
             placeholder,
         } => editor_placeholder(binding, *multiline, placeholder),
-        ContentSpec::External { component, layout, .. } => {
-            paint_external(component, id, layout, &GraphModel::default())
-        }
+        ContentSpec::External {
+            component, layout, ..
+        } => paint_external(component, id, layout, &GraphModel::default()),
         ContentSpec::Form { .. } if id == "canary.inputs" => rsx! { CanaryInputs {} },
         ContentSpec::Form { .. } => paint_custom(id),
     }

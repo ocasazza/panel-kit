@@ -83,12 +83,23 @@ impl Export<'_> {
 
     /// Paint spec-authored `content` for panel `id`; fails with the binding
     /// id when the content waits on a host.
-    pub fn content(&self, body_w: f64, body_h: f64, id: &str, content: &ContentSpec) -> Result<String, String> {
+    pub fn content(
+        &self,
+        body_w: f64,
+        body_h: f64,
+        id: &str,
+        content: &ContentSpec,
+    ) -> Result<String, String> {
         if let Some(binding) = content.binding() {
-            return Err(format!("{} content is bound to `{binding}`; inline its value to export it", content.kind()));
+            return Err(format!(
+                "{} content is bound to `{binding}`; inline its value to export it",
+                content.kind()
+            ));
         }
         let (id, content) = (id.to_owned(), content.clone());
-        Ok(self.panel(body_w, body_h, move || inline_content(&id, &content).unwrap_or_else(|| rsx! {})))
+        Ok(self.panel(body_w, body_h, move || {
+            inline_content(&id, &content).unwrap_or_else(|| rsx! {})
+        }))
     }
 
     /// Paint `chart` laid out with `outline`, sized to fit it.
@@ -154,7 +165,9 @@ fn strip_comments(css: &str) -> String {
     let mut rest = css;
     while let Some(start) = rest.find("/*") {
         out.push_str(&rest[..start]);
-        rest = rest[start + 2..].find("*/").map_or("", |end| &rest[start + 2 + end + 2..]);
+        rest = rest[start + 2..]
+            .find("*/")
+            .map_or("", |end| &rest[start + 2 + end + 2..]);
     }
     out.push_str(rest);
     out
@@ -177,7 +190,10 @@ fn prune(css: &str, used: &HashSet<&str>) -> String {
         let block = &rest[open + 1..close];
         rest = &rest[(close + 1).min(rest.len())..];
         if let Some(at) = prelude.strip_prefix('@') {
-            if ["media", "supports", "container"].iter().any(|kw| at.starts_with(kw)) {
+            if ["media", "supports", "container"]
+                .iter()
+                .any(|kw| at.starts_with(kw))
+            {
                 let inner = prune(block, used);
                 if !inner.is_empty() {
                     let _ = writeln!(out, "{prelude} {{\n{inner}}}");
@@ -243,7 +259,9 @@ fn matches(selector: &str, used: &HashSet<&str>) -> bool {
             b'.' if depth == 0 => {
                 let start = i + 1;
                 let mut end = start;
-                while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || matches!(bytes[end], b'-' | b'_')) {
+                while end < bytes.len()
+                    && (bytes[end].is_ascii_alphanumeric() || matches!(bytes[end], b'-' | b'_'))
+                {
                     end += 1;
                 }
                 if !used.contains(&selector[start..end]) {

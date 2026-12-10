@@ -85,7 +85,10 @@ fn single_key_fires_and_sequence_pends_then_fires() {
     assert_eq!(
         map.feed(&mut state, c('g')),
         Resolved::Pending {
-            candidates: vec![Candidate { keys: "g g".into(), label: "first".into() }]
+            candidates: vec![Candidate {
+                keys: "g g".into(),
+                label: "first".into()
+            }]
         }
     );
     assert_eq!(
@@ -228,7 +231,11 @@ fn unbound_chord_drops_the_sequence() {
 
 #[test]
 fn later_layer_shadows_same_sequence() {
-    let base = layer("base", &["normal"], vec![rule("j", "down"), rule("k", "up")]);
+    let base = layer(
+        "base",
+        &["normal"],
+        vec![rule("j", "down"), rule("k", "up")],
+    );
     let app = layer("app", &["normal"], vec![rule("j", "app-down")]);
     let map: Keymap<String> = Keymap::compile(&[base, app]).unwrap();
     let mut state = KeymapState::default();
@@ -277,7 +284,11 @@ fn vocabulary_rejects_bad_intents_at_compile_including_templates() {
             }
         }
     }
-    let ok = layer("x", &["normal"], vec![rule("j", "down"), rule("m {a-z}", "mark $1")]);
+    let ok = layer(
+        "x",
+        &["normal"],
+        vec![rule("j", "down"), rule("m {a-z}", "mark $1")],
+    );
     let map = Keymap::<V>::compile(&[ok]).unwrap();
     let mut state = KeymapState::default();
     assert_eq!(
@@ -334,7 +345,10 @@ fn spec_round_trips_through_json() {
     let spec = layer("vi", &["normal"], vec![rule("g g", "first")]);
     let json = serde_json::to_string(&spec).unwrap();
     assert_eq!(serde_json::from_str::<KeymapSpec>(&json).unwrap(), spec);
-    assert!(serde_json::from_str::<KeymapSpec>(r#"{"spec_version":1,"id":"x","modes":[],"rules":[],"extra":1}"#).is_err());
+    assert!(serde_json::from_str::<KeymapSpec>(
+        r#"{"spec_version":1,"id":"x","modes":[],"rules":[],"extra":1}"#
+    )
+    .is_err());
 }
 
 #[test]
@@ -378,7 +392,10 @@ fn router_bypasses_keymap_for_bare_keys_in_text_input_and_falls_through_unbound(
     assert_eq!(
         router.route(c('g'), FocusContext::<TestPanel>::Workspace),
         Routed::Pending {
-            candidates: vec![Candidate { keys: "g g".into(), label: "first".into() }]
+            candidates: vec![Candidate {
+                keys: "g g".into(),
+                label: "first".into()
+            }]
         }
     );
     assert_eq!(

@@ -212,7 +212,10 @@ pub fn statechart(
     }
     for link in &layout.links {
         let row = &rows[link.row];
-        let style = dim(link.row, Style::default().fg(color(mark(link.row), t, t.text_muted)));
+        let style = dim(
+            link.row,
+            Style::default().fg(color(mark(link.row), t, t.text_muted)),
+        );
         let y = link.row;
         let down = link.target > y;
         lanes.horizontal(row.label_end + 1, link.x.saturating_sub(1), y, style);
@@ -231,7 +234,9 @@ pub fn statechart(
     }
 
     let put = |buf: &mut Buffer, x: u32, y: usize, ch: char, style: Style| {
-        let Some(row) = y.checked_sub(scroll as usize) else { return };
+        let Some(row) = y.checked_sub(scroll as usize) else {
+            return;
+        };
         if row >= area.height as usize || x >= area.width as u32 {
             return;
         }
@@ -245,7 +250,11 @@ pub fn statechart(
     };
 
     // Rails.
-    for (i, row) in rows.iter().enumerate().filter(|(_, r)| r.kind == RowKind::State) {
+    for (i, row) in rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.kind == RowKind::State)
+    {
         let style = dim(i, Style::default().fg(color(mark(i), t, t.border)));
         let ch = if row.parallel { g.double_rail } else { g.rail };
         for x in row.label_end + 1..=rail_end {
@@ -259,21 +268,38 @@ pub fn statechart(
                 continue;
             }
             let (x, y) = ((k % layer.width) as u32, k / layer.width);
-            let ch = if layer.dashed[k] && bits == UP | DOWN { g.dashed } else { g.line(charset, bits) };
+            let ch = if layer.dashed[k] && bits == UP | DOWN {
+                g.dashed
+            } else {
+                g.line(charset, bits)
+            };
             put(buf, x, y, ch, layer.style[k]);
         }
     }
     // Arrowheads and history markers.
     for link in &layout.links {
-        let style = dim(link.row, Style::default().fg(color(mark(link.row), t, t.text_muted)));
+        let style = dim(
+            link.row,
+            Style::default().fg(color(mark(link.row), t, t.text_muted)),
+        );
         let down = link.target > link.row;
         let head = if down { g.down } else { g.up };
         match link.arrow {
             Arrow::Rail => put(buf, link.x, link.target, head, style),
             Arrow::History(kind) => {
-                let near = if down { link.target - 1 } else { link.target + 1 };
+                let near = if down {
+                    link.target - 1
+                } else {
+                    link.target + 1
+                };
                 put(buf, link.x, near, head, style);
-                text(buf, link.x, link.target, kind.map_or("?", |k| k.mark()), style);
+                text(
+                    buf,
+                    link.x,
+                    link.target,
+                    kind.map_or("?", |k| k.mark()),
+                    style,
+                );
             }
         }
     }
@@ -297,19 +323,34 @@ fn paint_row(
 ) {
     let line_style = dim(i, Style::default().fg(color(m, t, t.text_muted)));
     if row.foldable {
-        put(buf, row.x, i, if row.folded { g.closed } else { g.open }, dim(i, Style::default().fg(t.text_muted)));
+        put(
+            buf,
+            row.x,
+            i,
+            if row.folded { g.closed } else { g.open },
+            dim(i, Style::default().fg(t.text_muted)),
+        );
     }
     match row.kind {
         RowKind::Initial => put(buf, row.x, i, g.initial, line_style),
-        RowKind::History => text(buf, row.x, i, row.history.map_or("H", |k| k.mark()), line_style),
+        RowKind::History => text(
+            buf,
+            row.x,
+            i,
+            row.history.map_or("H", |k| k.mark()),
+            line_style,
+        ),
         RowKind::Branch => put(buf, row.x, i, g.diamond, line_style),
         _ => {}
     }
     let label_style = match row.kind {
         RowKind::State => {
-            let base = Style::default().fg(color(m, t, t.text)).add_modifier(Modifier::BOLD);
+            let base = Style::default()
+                .fg(color(m, t, t.text))
+                .add_modifier(Modifier::BOLD);
             if row.region {
-                base.remove_modifier(Modifier::BOLD).add_modifier(Modifier::ITALIC)
+                base.remove_modifier(Modifier::BOLD)
+                    .add_modifier(Modifier::ITALIC)
             } else {
                 base
             }
@@ -336,7 +377,13 @@ fn paint_row(
             for x in stub..stub + STUB {
                 put(buf, x, i, g.rail, line_style);
             }
-            text(buf, stub + STUB + 1, i, &format!("? {target}"), Style::default().fg(t.error));
+            text(
+                buf,
+                stub + STUB + 1,
+                i,
+                &format!("? {target}"),
+                Style::default().fg(t.error),
+            );
         }
         End::Choice { hidden: true } => put(buf, stub, i, g.ellipsis, line_style),
         _ => {}
@@ -360,18 +407,21 @@ mod tests {
 
     use super::*;
 
-    fn render(
-        name: &str,
-        charset: TerminalCharset,
-        height: u16,
-        scroll: u16,
-    ) -> (Buffer, Layout) {
+    fn render(name: &str, charset: TerminalCharset, height: u16, scroll: u16) -> (Buffer, Layout) {
         let chart = (sample::ALL.iter().find(|s| s.name == name).unwrap().chart)();
         let lay = layout(&chart, &Folds::new(), Options::default());
         let marks = lay.marks(&chart, None, &[], &[]);
         let area = Rect::new(0, 0, lay.width as u16 + 2, height);
         let mut buf = Buffer::empty(area);
-        statechart(&mut buf, area, &ResolvedTuiTheme::default(), charset, &lay, &marks, scroll);
+        statechart(
+            &mut buf,
+            area,
+            &ResolvedTuiTheme::default(),
+            charset,
+            &lay,
+            &marks,
+            scroll,
+        );
         (buf, lay)
     }
 
@@ -380,7 +430,9 @@ mod tests {
     }
 
     fn line(buf: &Buffer, y: usize) -> String {
-        (0..buf.area.width).map(|x| buf[(x, y as u16)].symbol()).collect()
+        (0..buf.area.width)
+            .map(|x| buf[(x, y as u16)].symbol())
+            .collect()
     }
 
     #[test]
@@ -398,9 +450,18 @@ mod tests {
         let (buf, lay) = render("toaster", TerminalCharset::Unicode, 40, 0);
         for link in lay.links.iter().filter(|l| l.arrow == Arrow::Rail) {
             let want = if link.target > link.row { "▼" } else { "▲" };
-            assert_eq!(cell(&buf, link.x, link.target), want, "link from row {}", link.row);
+            assert_eq!(
+                cell(&buf, link.x, link.target),
+                want,
+                "link from row {}",
+                link.row
+            );
         }
-        let history = lay.links.iter().find(|l| matches!(l.arrow, Arrow::History(_))).unwrap();
+        let history = lay
+            .links
+            .iter()
+            .find(|l| matches!(l.arrow, Arrow::History(_)))
+            .unwrap();
         assert_eq!(cell(&buf, history.x, history.target), "H");
     }
 
@@ -418,10 +479,21 @@ mod tests {
     fn a_parallel_state_has_a_double_rail_and_dashed_region_guides() {
         let (buf, lay) = render("ticket", TerminalCharset::Unicode, 60, 0);
         let ticket = &lay.rows[lay.find(&key::state("Ticket")).unwrap()];
-        assert_eq!(cell(&buf, ticket.label_end + 1, lay.find(&key::state("Ticket")).unwrap()), "═");
+        assert_eq!(
+            cell(
+                &buf,
+                ticket.label_end + 1,
+                lay.find(&key::state("Ticket")).unwrap()
+            ),
+            "═"
+        );
         let status = lay.find(&key::state("Status")).unwrap();
         let guide = lay.rows[status].x - INDENT;
-        assert_eq!(cell(&buf, guide, status - 1), "┆", "a region's guide is dashed above it");
+        assert_eq!(
+            cell(&buf, guide, status - 1),
+            "┆",
+            "a region's guide is dashed above it"
+        );
     }
 
     #[test]
@@ -434,7 +506,10 @@ mod tests {
     fn scrolling_moves_rows_up_and_clips() {
         let (buf, lay) = render("pelican", TerminalCharset::Unicode, 5, 3);
         let row = &lay.rows[3];
-        assert!(line(&buf, 0).contains(row.label.as_str()), "row 3 is drawn first");
+        assert!(
+            line(&buf, 0).contains(row.label.as_str()),
+            "row 3 is drawn first"
+        );
         assert_eq!(row_at(buf.area, &lay, 3, (0, 0)), Some(3));
         assert_eq!(row_at(buf.area, &lay, 3, (0, 9)), None);
     }
@@ -447,7 +522,15 @@ mod tests {
         let marks = lay.marks(&chart, Some(&focus), &[], &[]);
         let area = Rect::new(0, 0, lay.width as u16 + 2, lay.rows.len() as u16);
         let mut buf = Buffer::empty(area);
-        statechart(&mut buf, area, &ResolvedTuiTheme::default(), TerminalCharset::Unicode, &lay, &marks, 0);
+        statechart(
+            &mut buf,
+            area,
+            &ResolvedTuiTheme::default(),
+            TerminalCharset::Unicode,
+            &lay,
+            &marks,
+            0,
+        );
         let status = lay.find(&focus).unwrap();
         let request = lay.find(&key::state("Request")).unwrap();
         let x = lay.rows[status].text_x as u16;

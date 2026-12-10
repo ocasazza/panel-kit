@@ -706,9 +706,21 @@ button { font-family:var(--mono); }
      and a little slack — see .pk-dt-col-tags, which budgets the same arithmetic.
      Grown from 36px with the segments, or the column clips what it contains. */
   --dt-tag-gutter: 51px;
+  /* Header text metrics, for DataColumnSpec::header_min_css: a column is
+     never narrower than its title. One header character is the mono advance
+     (0.6em) plus the letter-spacing (0.06em) at the header's 11px = 7.26px;
+     the chrome is the cell's 2 x 8px padding, the sort mark and its gap
+     (9px + 4px) and 3px of slack. A theme that restyles .pk-dt-th resets
+     these with it. */
+  --dt-head-char: 7.3px;
+  --dt-head-chrome: 32px;
+  /* The table never collapses below a toolbar, its header and a few rows: in
+     a short container it keeps this height and the container scrolls, rather
+     than shrinking to 0 and letting the toolbar spill over what follows. */
+  --dt-min-height: 10rem;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: var(--dt-min-height);
   min-width: 0;
   height: 100%;
   font-family: var(--mono);
@@ -1599,9 +1611,14 @@ button { font-family:var(--mono); }
 }
 
 /* === data table: filter, sort, column visibility === */
-.pk-dt { display:flex; flex-direction:column; gap:.3rem; min-height:0; }
+/* display, direction and min-height are set once, in the .pk-dt block above;
+   restating `min-height:0` here overrode --dt-min-height and let the table
+   collapse in a short container. */
+.pk-dt { gap:.3rem; }
 .pk-dt-bar { display:flex; align-items:center; gap:.5rem; }
-.pk-dt-filter { flex:1; min-width:0; background:var(--color-background); color:var(--color-text);
+/* min-height: the quick filter is a control like the dock chips; a theme that
+   raises --hit-min (44px touch targets) raises it too. */
+.pk-dt-filter { flex:1; min-width:0; min-height:var(--hit-min); background:var(--color-background); color:var(--color-text);
   border:1px solid var(--color-border); font-family:var(--mono); font-size:12px; padding:.15rem .35rem; }
 .pk-dt-filter:focus-visible { outline:1px solid var(--color-focus-ring); }
 .pk-dt-count { color:var(--color-text-muted); font-size:.7rem; white-space:nowrap; }

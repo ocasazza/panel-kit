@@ -11,13 +11,12 @@ pub mod charts;
 pub mod data_table;
 pub mod detect;
 pub mod dropdown;
-#[cfg(feature = "spec-json")]
-pub mod frontmatter;
 pub mod forms;
 pub mod frame_ring;
+#[cfg(feature = "spec-json")]
+pub mod frontmatter;
 pub mod graph;
 pub mod hints;
-pub mod trace;
 pub mod meter;
 pub mod scroll;
 pub mod selection;
@@ -25,6 +24,7 @@ pub mod spinner;
 pub mod statechart;
 pub mod status;
 pub mod table;
+pub mod trace;
 
 use serde::{Deserialize, Serialize};
 

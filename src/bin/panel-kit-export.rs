@@ -61,13 +61,22 @@ fn parse(mut argv: impl Iterator<Item = String>) -> Result<Args, String> {
             "--outline" => {
                 args.outline = match value()?.as_str() {
                     "all" => Outline::All,
-                    depth => Outline::Level(depth.parse().map_err(|_| format!("--outline: `{depth}` is not all or a depth"))?),
+                    depth => Outline::Level(
+                        depth
+                            .parse()
+                            .map_err(|_| format!("--outline: `{depth}` is not all or a depth"))?,
+                    ),
                 }
             }
             "--size" => {
                 let size = value()?;
-                let (w, h) = size.split_once('x').ok_or_else(|| format!("--size: `{size}` is not WxH"))?;
-                let px = |v: &str| v.parse::<f64>().map_err(|_| format!("--size: `{size}` is not WxH"));
+                let (w, h) = size
+                    .split_once('x')
+                    .ok_or_else(|| format!("--size: `{size}` is not WxH"))?;
+                let px = |v: &str| {
+                    v.parse::<f64>()
+                        .map_err(|_| format!("--size: `{size}` is not WxH"))
+                };
                 args.size = (px(w)?, px(h)?);
             }
             flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`")),
@@ -90,7 +99,12 @@ fn read(path: &str) -> Result<String, String> {
 }
 
 fn run(args: Args) -> Result<(), String> {
-    let format = match (args.format, args.out.as_deref().and_then(|out| Path::new(out).extension())) {
+    let format = match (
+        args.format,
+        args.out
+            .as_deref()
+            .and_then(|out| Path::new(out).extension()),
+    ) {
         (Some(format), _) => format,
         (None, Some(ext)) => format_named(&ext.to_string_lossy())?,
         (None, None) => Format::Svg,
@@ -100,19 +114,34 @@ fn run(args: Args) -> Result<(), String> {
             if args.inputs.is_empty() {
                 return Err("statechart needs model files".to_owned());
             }
-            let files = args.inputs.iter().map(|p| Ok((p.clone(), read(p)?))).collect::<Result<Vec<_>, String>>()?;
+            let files = args
+                .inputs
+                .iter()
+                .map(|p| Ok((p.clone(), read(p)?)))
+                .collect::<Result<Vec<_>, String>>()?;
             let opened = open(&files)?;
             let title = args.title.unwrap_or(opened.name);
-            Export { title: &title, theme: &args.theme, format }.statechart(&opened.chart, &args.outline)
+            Export {
+                title: &title,
+                theme: &args.theme,
+                format,
+            }
+            .statechart(&opened.chart, &args.outline)
         }
         "content" => {
             let [path] = args.inputs.as_slice() else {
                 return Err("content needs one spec file".to_owned());
             };
-            let content: ContentSpec = serde_json::from_str(&read(path)?).map_err(|e| format!("{path}: {e}"))?;
+            let content: ContentSpec =
+                serde_json::from_str(&read(path)?).map_err(|e| format!("{path}: {e}"))?;
             let title = args.title.unwrap_or_else(|| content.kind().to_owned());
             let (w, h) = args.size;
-            Export { title: &title, theme: &args.theme, format }.content(w, h, "export", &content)?
+            Export {
+                title: &title,
+                theme: &args.theme,
+                format,
+            }
+            .content(w, h, "export", &content)?
         }
         other => return Err(format!("unknown command `{other}`")),
     };

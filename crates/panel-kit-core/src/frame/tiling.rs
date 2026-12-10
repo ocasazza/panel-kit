@@ -375,7 +375,9 @@ pub(super) fn tile_region(
     let y = workspace.y + grid.padding + rows_above + placement.row as f64 * grid.gap - scroll;
     let w = placement.column_span as f64 * grid.track_w
         + placement.column_span.saturating_sub(1) as f64 * grid.gap;
-    let h = grid.row_heights.total(placement.row + placement.row_span as u16)
+    let h = grid
+        .row_heights
+        .total(placement.row + placement.row_span as u16)
         - rows_above
         + placement.row_span.saturating_sub(1) as f64 * grid.gap;
 
@@ -411,12 +413,12 @@ fn projected_content_height<K: PanelKey>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proptest::prelude::*;
     use crate::reducer::Viewport;
     use crate::{
         LayoutBuilder, PanelKind, SurfaceCapabilities, SurfaceProfile, TileMetrics, Units,
         CELLS_COMPACT_MAX, CELLS_TABLET_MAX,
     };
+    use proptest::prelude::*;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
     enum TestPanel {
@@ -586,8 +588,14 @@ mod tests {
             },
         );
         let metrics = TileLayoutMetrics::from_tile_metrics(TileMetrics::WEB, surface);
-        assert_eq!(metrics.gap, 1.0, "web tiles must not ship flush against each other");
-        assert_eq!(metrics.padding, 1.0, "web tiles must not ship flush against the band edges");
+        assert_eq!(
+            metrics.gap, 1.0,
+            "web tiles must not ship flush against each other"
+        );
+        assert_eq!(
+            metrics.padding, 1.0,
+            "web tiles must not ship flush against the band edges"
+        );
     }
 
     #[test]
@@ -603,7 +611,10 @@ mod tests {
             },
         );
         let metrics = TileLayoutMetrics::from_tile_metrics(TileMetrics::CELLS, surface);
-        assert_eq!(metrics.gap, 0.0, "cell borders already separate terminal tiles");
+        assert_eq!(
+            metrics.gap, 0.0,
+            "cell borders already separate terminal tiles"
+        );
         assert_eq!(metrics.padding, 0.0);
     }
 
@@ -621,8 +632,12 @@ mod tests {
         );
         let mut layout = LayoutBuilder::new();
         let panels = vec![
-            layout.at(TestPanel::One, 0.0, 0.0, 20.0, 10.0).with_tile(1, 1),
-            layout.at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0).with_tile(1, 1),
+            layout
+                .at(TestPanel::One, 0.0, 0.0, 20.0, 10.0)
+                .with_tile(1, 1),
+            layout
+                .at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0)
+                .with_tile(1, 1),
         ];
         let snapshot = Snapshot::from_defaults(
             panels,
@@ -670,8 +685,12 @@ mod tests {
             );
             let mut layout = LayoutBuilder::new();
             let panels = vec![
-                layout.at(TestPanel::One, 0.0, 0.0, 20.0, 10.0).with_tile(4, 1),
-                layout.at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0).with_tile(4, 1),
+                layout
+                    .at(TestPanel::One, 0.0, 0.0, 20.0, 10.0)
+                    .with_tile(4, 1),
+                layout
+                    .at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0)
+                    .with_tile(4, 1),
             ];
             let snapshot = Snapshot::from_defaults(
                 panels,
@@ -722,9 +741,15 @@ mod tests {
         );
         let mut layout = LayoutBuilder::new();
         let panels = vec![
-            layout.at(TestPanel::One, 0.0, 0.0, 20.0, 10.0).with_tile(2, 1),
-            layout.at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0).with_tile(2, 1),
-            layout.at(TestPanel::Three, 0.0, 0.0, 20.0, 10.0).with_tile(2, 2),
+            layout
+                .at(TestPanel::One, 0.0, 0.0, 20.0, 10.0)
+                .with_tile(2, 1),
+            layout
+                .at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0)
+                .with_tile(2, 1),
+            layout
+                .at(TestPanel::Three, 0.0, 0.0, 20.0, 10.0)
+                .with_tile(2, 2),
         ];
         let snapshot = Snapshot::from_defaults(
             panels,
@@ -756,7 +781,12 @@ mod tests {
     /// Project `spans` row-major onto a gapless 1200x900 four-column band
     /// and return each visible panel's region in panel order.
     fn row_major_band(spans: &[(u8, u8)]) -> Vec<Region> {
-        let kinds = [TestPanel::One, TestPanel::Two, TestPanel::Three, TestPanel::Four];
+        let kinds = [
+            TestPanel::One,
+            TestPanel::Two,
+            TestPanel::Three,
+            TestPanel::Four,
+        ];
         let mut layout = LayoutBuilder::new();
         let panels = spans
             .iter()
@@ -822,7 +852,10 @@ mod tests {
     fn growing_a_panel_never_shortens_its_shelf_siblings() {
         let before = row_major_band(&[(2, 1), (2, 1), (4, 1)]);
         let after = row_major_band(&[(2, 2), (2, 1), (4, 1)]);
-        assert_eq!(after[0].h, after[1].h, "the sibling stretches with the grown panel");
+        assert_eq!(
+            after[0].h, after[1].h,
+            "the sibling stretches with the grown panel"
+        );
         assert!(
             after[1].h >= before[1].h,
             "growing a panel shrank its sibling: {} -> {}",
@@ -1047,7 +1080,7 @@ mod tests {
         }
     }
 
-/// Growing one panel's `row_span` must not move or resize any panel in a
+    /// Growing one panel's `row_span` must not move or resize any panel in a
     /// different row.
     ///
     /// The old projector computed ONE `track_h = max(natural, usable_h / rows)`.
@@ -1230,5 +1263,4 @@ mod tests {
             );
         }
     }
-
 }

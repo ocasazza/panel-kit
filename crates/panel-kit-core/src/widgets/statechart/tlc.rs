@@ -56,7 +56,9 @@ impl Graph {
     /// Variables that take more than one value, most values first: the
     /// region order [`project`] uses by default.
     pub fn regions_by_size(&self) -> Vec<usize> {
-        let mut vars: Vec<usize> = (0..self.vars.len()).filter(|&v| self.values(v).len() > 1).collect();
+        let mut vars: Vec<usize> = (0..self.vars.len())
+            .filter(|&v| self.values(v).len() > 1)
+            .collect();
         vars.sort_by_key(|&v| std::cmp::Reverse(self.values(v).len()));
         vars
     }
@@ -86,7 +88,10 @@ fn assignments(label: &str) -> Vec<(String, String)> {
     for line in label.lines() {
         let line = line.trim();
         let body = line.strip_prefix("/\\").map(str::trim_start);
-        match body.or((out.is_empty()).then_some(line)).and_then(|b| b.split_once(" = ")) {
+        match body
+            .or((out.is_empty()).then_some(line))
+            .and_then(|b| b.split_once(" = "))
+        {
             Some((var, value)) => out.push((var.trim().to_owned(), value.trim().to_owned())),
             None => {
                 if let Some(last) = out.last_mut() {
@@ -110,7 +115,9 @@ pub fn read_dot(text: &str) -> Result<Graph, Error> {
     let mut ids: HashMap<&str, usize> = HashMap::new();
     let mut edges: Vec<(&str, &str, String, usize)> = Vec::new();
     for (n, line) in text.lines().enumerate() {
-        let Some((head, attrs)) = line.trim().split_once(" [") else { continue };
+        let Some((head, attrs)) = line.trim().split_once(" [") else {
+            continue;
+        };
         if let Some((from, to)) = head.split_once(" -> ") {
             let action = attr(attrs, "label").unwrap_or_else(|| "next".to_owned());
             edges.push((from.trim(), to.trim(), action, n + 1));
@@ -120,17 +127,23 @@ pub fn read_dot(text: &str) -> Result<Graph, Error> {
         if id.parse::<i64>().is_err() {
             continue;
         }
-        let Some(label) = attr(attrs, "label") else { continue };
+        let Some(label) = attr(attrs, "label") else {
+            continue;
+        };
         let pairs = assignments(&label);
         if graph.vars.is_empty() {
             graph.vars = pairs.iter().map(|(v, _)| v.clone()).collect();
         }
         let mut values = vec![String::new(); graph.vars.len()];
         for (var, value) in pairs {
-            let at = graph.vars.iter().position(|v| *v == var).ok_or_else(|| Error {
-                line: n + 1,
-                message: format!("state assigns `{var}`, which the first state does not"),
-            })?;
+            let at = graph
+                .vars
+                .iter()
+                .position(|v| *v == var)
+                .ok_or_else(|| Error {
+                    line: n + 1,
+                    message: format!("state assigns `{var}`, which the first state does not"),
+                })?;
             values[at] = value;
         }
         if attrs.contains("filled") {
@@ -141,12 +154,22 @@ pub fn read_dot(text: &str) -> Result<Graph, Error> {
     }
     for (from, to, action, line) in edges {
         let find = |id: &str| {
-            ids.get(id).copied().ok_or_else(|| Error { line, message: format!("edge names unknown state {id}") })
+            ids.get(id).copied().ok_or_else(|| Error {
+                line,
+                message: format!("edge names unknown state {id}"),
+            })
         };
-        graph.edges.push(Edge { from: find(from)?, to: find(to)?, action });
+        graph.edges.push(Edge {
+            from: find(from)?,
+            to: find(to)?,
+            action,
+        });
     }
     if graph.states.is_empty() {
-        return Err(Error { line: 1, message: "no states in the dump".to_owned() });
+        return Err(Error {
+            line: 1,
+            message: "no states in the dump".to_owned(),
+        });
     }
     if graph.init.is_empty() {
         graph.init.push(0);
@@ -159,12 +182,16 @@ pub fn read_dot(text: &str) -> Result<Graph, Error> {
 pub fn names_from_tla(tla: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for line in tla.lines() {
-        let Some((name, rest)) = line.split_once(" == ") else { continue };
+        let Some((name, rest)) = line.split_once(" == ") else {
+            continue;
+        };
         if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
             continue;
         }
         let rest = rest.trim_start();
-        let Some(inner) = rest.strip_prefix('"') else { continue };
+        let Some(inner) = rest.strip_prefix('"') else {
+            continue;
+        };
         let Some(end) = inner.find('"') else { continue };
         let after = inner[end + 1..].trim_start();
         if after.is_empty() || after.starts_with("\\*") {
@@ -201,21 +228,31 @@ type Sources = Vec<usize>;
 
 /// Project `graph` onto a parallel statechart.
 pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
-    let regions = opts.regions.clone().unwrap_or_else(|| graph.regions_by_size());
+    let regions = opts
+        .regions
+        .clone()
+        .unwrap_or_else(|| graph.regions_by_size());
     let values: Vec<Vec<&str>> = regions.iter().map(|&v| graph.values(v)).collect();
 
     // Display names, qualified by variable where two regions share one.
     let shown: Vec<Vec<String>> = regions
         .iter()
         .zip(&values)
-        .map(|(&v, vals)| vals.iter().map(|val| (opts.rename)(&graph.vars[v], val)).collect())
+        .map(|(&v, vals)| {
+            vals.iter()
+                .map(|val| (opts.rename)(&graph.vars[v], val))
+                .collect()
+        })
         .collect();
     let mut seen: HashMap<&str, usize> = HashMap::new();
     for name in shown.iter().flatten() {
         *seen.entry(name.as_str()).or_default() += 1;
     }
-    let taken: HashSet<&str> =
-        regions.iter().map(|&v| graph.vars[v].as_str()).chain([opts.name]).collect();
+    let taken: HashSet<&str> = regions
+        .iter()
+        .map(|&v| graph.vars[v].as_str())
+        .chain([opts.name])
+        .collect();
     let names: Vec<HashMap<String, String>> = regions
         .iter()
         .enumerate()
@@ -225,7 +262,11 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
                 .zip(&shown[r])
                 .map(|(val, show)| {
                     let clash = seen[show.as_str()] > 1 || taken.contains(show.as_str());
-                    let name = if clash { format!("{}.{show}", graph.vars[v]) } else { show.clone() };
+                    let name = if clash {
+                        format!("{}.{show}", graph.vars[v])
+                    } else {
+                        show.clone()
+                    };
                     ((*val).to_owned(), name)
                 })
                 .collect()
@@ -247,7 +288,10 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
             return None;
         }
         let differ: Vec<String> = (0..regions.len())
-            .filter(|&r| sibs.iter().any(|&t| graph.states[t][regions[r]] != graph.states[e.to][regions[r]]))
+            .filter(|&r| {
+                sibs.iter()
+                    .any(|&t| graph.states[t][regions[r]] != graph.states[e.to][regions[r]])
+            })
             .map(|r| state_of(r, e.to))
             .collect();
         Some(format!("→ {}", differ.join(", ")))
@@ -258,18 +302,26 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
     let mut table: Vec<((usize, String, String), Vec<Entry>)> = Vec::new();
     for e in &graph.edges {
         let (from, to) = (&graph.states[e.from], &graph.states[e.to]);
-        let moved: Vec<usize> = (0..regions.len()).filter(|&r| from[regions[r]] != to[regions[r]]).collect();
+        let moved: Vec<usize> = (0..regions.len())
+            .filter(|&r| from[regions[r]] != to[regions[r]])
+            .collect();
         let rs = if moved.is_empty() { vec![0] } else { moved };
         let label = outcome(e);
         for r in rs {
             let key = (r, from[regions[r]].clone(), e.action.clone());
-            let at = table.iter().position(|(k, _)| *k == key).unwrap_or_else(|| {
-                table.push((key, Vec::new()));
-                table.len() - 1
-            });
+            let at = table
+                .iter()
+                .position(|(k, _)| *k == key)
+                .unwrap_or_else(|| {
+                    table.push((key, Vec::new()));
+                    table.len() - 1
+                });
             let entries = &mut table[at].1;
             let to_val = to[regions[r]].clone();
-            match entries.iter_mut().find(|(o, t, _)| *o == label && *t == to_val) {
+            match entries
+                .iter_mut()
+                .find(|(o, t, _)| *o == label && *t == to_val)
+            {
                 Some(entry) => entry.2.push(e.from),
                 None => entries.push((label.clone(), to_val, vec![e.from])),
             }
@@ -292,7 +344,8 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
                 out
             };
             let at = held(&mut sources.iter().copied());
-            let all = held(&mut (0..graph.states.len()).filter(|&s| graph.states[s][regions[r]] == from));
+            let all =
+                held(&mut (0..graph.states.len()).filter(|&s| graph.states[s][regions[r]] == from));
             if at.len() < all.len() {
                 let mut any: Vec<&str> = at;
                 any.sort_by_key(|v| values[q].iter().position(|x| x == v));
@@ -302,21 +355,34 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
         when
     };
     let target = |r: usize, from: &str, to: &str| {
-        (from != to).then(|| Target { state: names[r][to].clone(), via_history: false })
+        (from != to).then(|| Target {
+            state: names[r][to].clone(),
+            via_history: false,
+        })
     };
 
-    let mut states = vec![State { name: opts.name.to_owned(), parallel: true, ..State::default() }];
+    let mut states = vec![State {
+        name: opts.name.to_owned(),
+        parallel: true,
+        ..State::default()
+    }];
     let init = graph.init[0];
     for (r, &v) in regions.iter().enumerate() {
         states.push(State {
             name: graph.vars[v].clone(),
             parent: Some(opts.name.to_owned()),
-            initial: Some(Initial { target: state_of(r, init), action: None }),
+            initial: Some(Initial {
+                target: state_of(r, init),
+                action: None,
+            }),
             ..State::default()
         });
         for val in &values[r] {
             let mut trans = Vec::new();
-            for ((_, _, action), entries) in table.iter().filter(|((tr, tv, _), _)| *tr == r && tv == val) {
+            for ((_, _, action), entries) in table
+                .iter()
+                .filter(|((tr, tv, _), _)| *tr == r && tv == val)
+            {
                 for (_, to, sources) in entries.iter().filter(|(o, _, _)| o.is_none()) {
                     trans.push(Tran {
                         trig: action.clone(),
@@ -327,7 +393,10 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
                 }
                 let chosen: Vec<&Entry> = entries.iter().filter(|(o, _, _)| o.is_some()).collect();
                 if !chosen.is_empty() {
-                    let all: Vec<usize> = chosen.iter().flat_map(|(_, _, s)| s.iter().copied()).collect();
+                    let all: Vec<usize> = chosen
+                        .iter()
+                        .flat_map(|(_, _, s)| s.iter().copied())
+                        .collect();
                     trans.push(Tran {
                         trig: action.clone(),
                         branches: chosen
@@ -354,7 +423,10 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
     Projection {
         chart: Statechart {
             name: opts.name.to_owned(),
-            initial: Some(Initial { target: opts.name.to_owned(), action: None }),
+            initial: Some(Initial {
+                target: opts.name.to_owned(),
+                action: None,
+            }),
             states,
         },
         regions,
@@ -428,9 +500,10 @@ impl Projection {
                         out.matched.push((i, d.label));
                     }
                     None => {
-                        let repeat = graph.edges.iter().any(|e| {
-                            e.from == s && Some(e.to) == reached && e.action == d.trig
-                        });
+                        let repeat = graph
+                            .edges
+                            .iter()
+                            .any(|e| e.from == s && Some(e.to) == reached && e.action == d.trig);
                         if !repeat {
                             out.extra.push((s, d.label, reached));
                         }
@@ -438,7 +511,9 @@ impl Projection {
                 }
             }
         }
-        out.missing = (0..graph.edges.len()).filter(|i| !done.contains(i)).collect();
+        out.missing = (0..graph.edges.len())
+            .filter(|i| !done.contains(i))
+            .collect();
         out.matched.sort_by_key(|(i, _)| *i);
         out
     }
@@ -448,7 +523,11 @@ impl Projection {
     /// state with an unwalked edge goes next; of its unwalked edges, the one
     /// that keeps the most others reachable, so a dead end comes last.
     pub fn cover(&self, graph: &Graph, check: &Check, limit: usize) -> Vec<String> {
-        let label: HashMap<usize, &str> = check.matched.iter().map(|(i, l)| (*i, l.as_str())).collect();
+        let label: HashMap<usize, &str> = check
+            .matched
+            .iter()
+            .map(|(i, l)| (*i, l.as_str()))
+            .collect();
         let mut out: HashMap<usize, Vec<usize>> = HashMap::new();
         for &i in label.keys() {
             out.entry(graph.edges[i].from).or_default().push(i);

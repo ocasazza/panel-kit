@@ -11,7 +11,12 @@ fn take(run: &mut Run, chart: &Statechart, label: &str) -> super::machine::Step 
     let pick: &Dispatch = enabled
         .iter()
         .find(|d| d.label == label)
-        .unwrap_or_else(|| panic!("{label} not enabled: {:?}", enabled.iter().map(|d| &d.label).collect::<Vec<_>>()));
+        .unwrap_or_else(|| {
+            panic!(
+                "{label} not enabled: {:?}",
+                enabled.iter().map(|d| &d.label).collect::<Vec<_>>()
+            )
+        });
     run.dispatch(chart, pick)
 }
 
@@ -20,12 +25,25 @@ fn reads_toaster_model() {
     let toaster = chart(sample::TOASTER);
     assert_eq!(toaster.name, "ToastOven");
     let names: Vec<&str> = toaster.states.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(names, ["doorClosed", "heating", "toasting", "baking", "off", "doorOpen"]);
+    assert_eq!(
+        names,
+        [
+            "doorClosed",
+            "heating",
+            "toasting",
+            "baking",
+            "off",
+            "doorOpen"
+        ]
+    );
     let closed = toaster.state("doorClosed").unwrap();
     let history = closed.history.as_ref().unwrap();
     assert_eq!(history.kind, HistoryKind::Shallow);
     assert_eq!(history.target.as_deref(), Some("off"));
-    assert_eq!(closed.entry.as_deref(), Some("PRINTF_S(\"%s;\", \"door-Closed\");"));
+    assert_eq!(
+        closed.entry.as_deref(),
+        Some("PRINTF_S(\"%s;\", \"door-Closed\");")
+    );
     assert_eq!(closed.exit, None, "a blank block is no action");
     let close = &toaster.state("doorOpen").unwrap().trans[0];
     assert_eq!(close.trig, "CLOSE");
@@ -37,17 +55,27 @@ fn reads_nested_choices() {
     let pelican = chart(sample::PELICAN);
     let timeout = &pelican.state("pedsFlash").unwrap().trans[0];
     assert_eq!(timeout.branches.len(), 2);
-    assert_eq!(timeout.branches[0].guard.as_deref(), Some("me->flashCtr != 0U"));
+    assert_eq!(
+        timeout.branches[0].guard.as_deref(),
+        Some("me->flashCtr != 0U")
+    );
     assert_eq!(timeout.branches[0].branches.len(), 2);
     assert_eq!(timeout.branches[1].guard, None);
-    assert_eq!(timeout.branches[1].target.as_ref().unwrap().state, "carsEnabled");
+    assert_eq!(
+        timeout.branches[1].target.as_ref().unwrap().state,
+        "carsEnabled"
+    );
 }
 
 #[test]
 fn reader_reports_the_line_of_an_unclosed_element() {
-    let err = qmodel::read("<?xml version=\"1.0\"?>\n<model>\n<package name=\"p\">\n</model>").unwrap_err();
+    let err = qmodel::read("<?xml version=\"1.0\"?>\n<model>\n<package name=\"p\">\n</model>")
+        .unwrap_err();
     assert_eq!(err.line, 4);
-    assert!(err.message.contains("</model> does not match <package>"), "{err}");
+    assert!(
+        err.message.contains("</model> does not match <package>"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -57,8 +85,17 @@ fn every_sample_plays_its_whole_script() {
         let c = (sample.chart)();
         let mut player = Player::new(&c, sample.script.iter().copied());
         for label in sample.script {
-            let enabled: Vec<String> = player.run().enabled(&c).into_iter().map(|d| d.label).collect();
-            assert!(player.forward(&c), "{name}: `{label}` not handled at {:?}; enabled {enabled:?}", player.run().leaves());
+            let enabled: Vec<String> = player
+                .run()
+                .enabled(&c)
+                .into_iter()
+                .map(|d| d.label)
+                .collect();
+            assert!(
+                player.forward(&c),
+                "{name}: `{label}` not handled at {:?}; enabled {enabled:?}",
+                player.run().leaves()
+            );
         }
         assert_eq!(player.cursor(), sample.script.len(), "{name}");
         assert!(!player.forward(&c), "{name}: script is over");
@@ -97,15 +134,29 @@ fn a_hand_dispatch_branches_off_the_recording_and_the_script() {
     let mut player = Player::new(&toaster, ["BAKE", "OPEN", "CLOSE"]);
     while player.forward(&toaster) {}
     player.seek(1);
-    let off = player.run().enabled(&toaster).into_iter().find(|d| d.label == "OFF").unwrap();
+    let off = player
+        .run()
+        .enabled(&toaster)
+        .into_iter()
+        .find(|d| d.label == "OFF")
+        .unwrap();
     player.dispatch(&toaster, &off);
     assert_eq!(player.steps().len(), 3, "OPEN and CLOSE dropped");
-    assert_eq!(player.length(), 3, "the script beyond the branch is dropped too");
+    assert_eq!(
+        player.length(),
+        3,
+        "the script beyond the branch is dropped too"
+    );
     assert_eq!(player.upcoming(&toaster), None);
 
     // Taking the scripted signal by hand keeps the script.
     let mut player = Player::new(&toaster, ["BAKE", "OPEN", "CLOSE"]);
-    let bake = player.run().enabled(&toaster).into_iter().find(|d| d.label == "BAKE").unwrap();
+    let bake = player
+        .run()
+        .enabled(&toaster)
+        .into_iter()
+        .find(|d| d.label == "BAKE")
+        .unwrap();
     player.dispatch(&toaster, &bake);
     assert_eq!(player.upcoming(&toaster).as_deref(), Some("OPEN"));
 }
@@ -226,7 +277,11 @@ fn every_guard_outcome_is_its_own_dispatch() {
             key::branch(&t, 1),
         ]
     );
-    let blink = take(&mut run, &pelican, "TIMEOUT [me->flashCtr != 0U] [Pelican_isFlashOn(me)]");
+    let blink = take(
+        &mut run,
+        &pelican,
+        "TIMEOUT [me->flashCtr != 0U] [Pelican_isFlashOn(me)]",
+    );
     assert!(blink.internal());
     let done = take(&mut run, &pelican, "TIMEOUT [else]");
     assert_eq!(done.exited, ["pedsFlash", "pedsEnabled"]);
@@ -255,7 +310,11 @@ fn a_choice_without_else_falls_through_to_the_superstate() {
     );
     // s211's unconditional D shadows nothing above it: only one D offered.
     let (fresh, _) = Run::start(&qhsm);
-    let ds = fresh.enabled(&qhsm).into_iter().filter(|d| d.trig == "D").count();
+    let ds = fresh
+        .enabled(&qhsm)
+        .into_iter()
+        .filter(|d| d.trig == "D")
+        .count();
     assert_eq!(ds, 1);
 }
 
@@ -304,7 +363,10 @@ fn lanes_never_carry_overlapping_nets() {
         }
         for link in &lay.links {
             assert!(link.x >= lay.lane0 && link.x < lay.width, "{name}");
-            assert!(lay.rows[link.row].label_end < lay.lane0, "{name}: label crosses lanes");
+            assert!(
+                lay.rows[link.row].label_end < lay.lane0,
+                "{name}: label crosses lanes"
+            );
         }
     }
 }
@@ -342,11 +404,21 @@ fn auto_outline_opens_the_run_path_and_compacts_what_it_leaves() {
     let toaster = chart(sample::TOASTER);
     let mut player = Player::new(&toaster, ["BAKE", "OPEN"]);
     let at = |p: &Player| drawn(&toaster, &Outline::Auto.folds(&toaster, &p.path_states()));
-    assert_eq!(at(&player), ["doorClosed", "heating …", "off", "doorOpen …"]);
+    assert_eq!(
+        at(&player),
+        ["doorClosed", "heating …", "off", "doorOpen …"]
+    );
     player.forward(&toaster);
     assert_eq!(
         at(&player),
-        ["doorClosed", "heating", "toasting …", "baking", "off …", "doorOpen …"],
+        [
+            "doorClosed",
+            "heating",
+            "toasting …",
+            "baking",
+            "off …",
+            "doorOpen …"
+        ],
         "entering baking opens heating; off compacts"
     );
     player.forward(&toaster);
@@ -362,22 +434,42 @@ fn auto_outline_opens_the_run_path_and_compacts_what_it_leaves() {
 #[test]
 fn level_outline_folds_one_depth_and_a_hand_fold_turns_manual() {
     let toaster = chart(sample::TOASTER);
-    assert_eq!(drawn(&toaster, &Outline::Level(1).folds(&toaster, &[])), ["doorClosed …", "doorOpen …"]);
+    assert_eq!(
+        drawn(&toaster, &Outline::Level(1).folds(&toaster, &[])),
+        ["doorClosed …", "doorOpen …"]
+    );
     assert_eq!(
         drawn(&toaster, &Outline::Level(2).folds(&toaster, &[])),
         ["doorClosed", "heating …", "off …", "doorOpen"]
     );
     let mut outline = Outline::Auto;
     outline.toggle(&toaster, &["off"], &key::state("heating"));
-    let Outline::Manual(folds) = &outline else { panic!("a hand fold leaves auto") };
-    assert_eq!(drawn(&toaster, folds), ["doorClosed", "heating", "toasting …", "baking …", "off", "doorOpen …"]);
+    let Outline::Manual(folds) = &outline else {
+        panic!("a hand fold leaves auto")
+    };
+    assert_eq!(
+        drawn(&toaster, folds),
+        [
+            "doorClosed",
+            "heating",
+            "toasting …",
+            "baking …",
+            "off",
+            "doorOpen …"
+        ]
+    );
 }
 
 #[test]
 fn rows_follow_the_outline_order() {
     let toaster = chart(sample::TOASTER);
     let lay = layout(&toaster, &Folds::new(), Options::default());
-    let kinds: Vec<(&str, u32)> = lay.rows.iter().take(9).map(|r| (r.kind.as_str(), r.depth)).collect();
+    let kinds: Vec<(&str, u32)> = lay
+        .rows
+        .iter()
+        .take(9)
+        .map(|r| (r.kind.as_str(), r.depth))
+        .collect();
     assert_eq!(
         kinds,
         [
@@ -407,7 +499,10 @@ fn choice_rows_hang_from_their_transition() {
     let nested = lay.find(&key::branch(&key::branch(&t, 0), 1)).unwrap();
     assert_eq!(lay.rows[nested].kind, RowKind::Branch);
     assert_eq!(lay.rows[nested].label, "[else]");
-    assert_eq!(lay.path(nested), [nested, lay.find(&key::branch(&t, 0)).unwrap(), tran]);
+    assert_eq!(
+        lay.path(nested),
+        [nested, lay.find(&key::branch(&t, 0)).unwrap(), tran]
+    );
     assert_eq!(lay.rows[nested].end, End::Internal);
 }
 
@@ -452,7 +547,10 @@ fn run_marks_active_states_and_the_fired_path() {
         .filter(|(_, m)| m.active)
         .map(|(r, _)| r.owner.as_deref().unwrap())
         .collect();
-    assert_eq!(active, ["operational", "carsEnabled", "carsGreen", "carsGreenNoPed"]);
+    assert_eq!(
+        active,
+        ["operational", "carsEnabled", "carsGreen", "carsGreenNoPed"]
+    );
     assert_eq!(marks.rows.iter().filter(|m| m.fired).count(), 3);
 }
 
@@ -460,10 +558,23 @@ fn run_marks_active_states_and_the_fired_path() {
 fn entering_a_parallel_state_enters_every_region() {
     let t = sample::ticket();
     let (run, init) = Run::start(&t);
-    assert_eq!(run.leaves(), ["noRequest", "notRaised", "notRequested", "unset"]);
+    assert_eq!(
+        run.leaves(),
+        ["noRequest", "notRaised", "notRequested", "unset"]
+    );
     assert_eq!(
         init.entered,
-        ["Ticket", "Request", "noRequest", "Status", "notRaised", "Approval", "notRequested", "Resolution", "unset"]
+        [
+            "Ticket",
+            "Request",
+            "noRequest",
+            "Status",
+            "notRaised",
+            "Approval",
+            "notRequested",
+            "Resolution",
+            "unset"
+        ]
     );
 }
 
@@ -471,7 +582,11 @@ fn entering_a_parallel_state_enters_every_region() {
 fn one_signal_moves_every_region_that_handles_it() {
     let t = sample::ticket();
     let (mut run, _) = Run::start(&t);
-    let creates: Vec<_> = run.enabled(&t).into_iter().filter(|d| d.trig == "Create").collect();
+    let creates: Vec<_> = run
+        .enabled(&t)
+        .into_iter()
+        .filter(|d| d.trig == "Create")
+        .collect();
     assert_eq!(creates.len(), 1, "one dispatch, not one per region");
     let states: Vec<&str> = creates[0].takes.iter().map(|t| t.state.as_str()).collect();
     assert_eq!(states, ["noRequest", "notRaised"]);
@@ -479,11 +594,19 @@ fn one_signal_moves_every_region_that_handles_it() {
     let create = take(&mut run, &t, "Create");
     assert_eq!(create.exited, ["noRequest", "notRaised"]);
     assert_eq!(create.entered, ["open", "raised", "waiting"]);
-    assert_eq!(run.leaves(), ["open", "waiting", "notRequested", "unset"], "untouched regions stay");
+    assert_eq!(
+        run.leaves(),
+        ["open", "waiting", "notRequested", "unset"],
+        "untouched regions stay"
+    );
 
     take(&mut run, &t, "StartWork");
     let resolve = take(&mut run, &t, "Resolve");
-    assert_eq!(resolve.states, ["open", "raised", "unset"], "raised handles it for working");
+    assert_eq!(
+        resolve.states,
+        ["open", "raised", "unset"],
+        "raised handles it for working"
+    );
     assert_eq!(run.leaves(), ["closed", "resolved", "notRequested", "set"]);
 }
 
@@ -492,17 +615,28 @@ fn a_region_handler_preempts_its_parallel_superstate() {
     let t = sample::ticket();
     let (mut run, _) = Run::start(&t);
     take(&mut run, &t, "AskApprovals");
-    let archive: Vec<_> = run.enabled(&t).into_iter().filter(|d| d.trig == "Archive").collect();
+    let archive: Vec<_> = run
+        .enabled(&t)
+        .into_iter()
+        .filter(|d| d.trig == "Archive")
+        .collect();
     assert_eq!(archive.len(), 1);
     assert_eq!(archive[0].takes.len(), 1);
-    assert_eq!(archive[0].takes[0].state, "pending", "Ticket's Archive would exit the pending region");
+    assert_eq!(
+        archive[0].takes[0].state, "pending",
+        "Ticket's Archive would exit the pending region"
+    );
     assert!(take(&mut run, &t, "Archive").internal());
 
     take(&mut run, &t, "ApproverDecides");
     let archive = take(&mut run, &t, "Archive");
     assert_eq!(archive.states, ["Ticket"]);
     assert_eq!(run.leaves(), ["archived"]);
-    assert_eq!(archive.exited.last().map(String::as_str), Some("Ticket"), "regions exit before their parent");
+    assert_eq!(
+        archive.exited.last().map(String::as_str),
+        Some("Ticket"),
+        "regions exit before their parent"
+    );
     assert_eq!(archive.exited.len(), 9);
 }
 
@@ -510,7 +644,13 @@ fn a_region_handler_preempts_its_parallel_superstate() {
 fn deep_history_restores_a_leaf_in_every_region() {
     let t = sample::ticket();
     let (mut run, _) = Run::start(&t);
-    for label in ["Create", "StartWork", "AskApprovals", "ApproverDecides", "Archive"] {
+    for label in [
+        "Create",
+        "StartWork",
+        "AskApprovals",
+        "ApproverDecides",
+        "Archive",
+    ] {
         take(&mut run, &t, label);
     }
     let restore = take(&mut run, &t, "Restore");
@@ -533,9 +673,22 @@ fn layout_flags_regions_and_auto_keeps_every_active_region_open() {
     }
     assert!(!row("raised").region);
     let marks = lay.marks(&t, None, &player.run().active(&t), &player.step().keys);
-    assert_eq!(marks.rows.iter().filter(|m| m.fired).count(), 2, "both Create rows fire");
-    let active = lay.rows.iter().zip(&marks.rows).filter(|(_, m)| m.active).count();
-    assert_eq!(active, 1 + 4 + 4 + 1, "Ticket, four regions, four leaves, raised");
+    assert_eq!(
+        marks.rows.iter().filter(|m| m.fired).count(),
+        2,
+        "both Create rows fire"
+    );
+    let active = lay
+        .rows
+        .iter()
+        .zip(&marks.rows)
+        .filter(|(_, m)| m.active)
+        .count();
+    assert_eq!(
+        active,
+        1 + 4 + 4 + 1,
+        "Ticket, four regions, four leaves, raised"
+    );
 }
 
 mod tlc_projection {
@@ -550,12 +703,24 @@ mod tlc_projection {
         let graph = read_dot(DOT).expect("dump parses");
         let names = names_from_tla(TLA);
         let rename = |_: &str, v: &str| names.get(v).cloned().unwrap_or_else(|| v.to_owned());
-        let projection = project(&graph, &Options { name: "Gate", regions: None, rename: &rename });
+        let projection = project(
+            &graph,
+            &Options {
+                name: "Gate",
+                regions: None,
+                rename: &rename,
+            },
+        );
         (graph, projection)
     }
 
     fn tran<'a>(c: &'a Statechart, state: &str, trig: &str) -> &'a super::super::Tran {
-        c.state(state).unwrap().trans.iter().find(|t| t.trig == trig).unwrap()
+        c.state(state)
+            .unwrap()
+            .trans
+            .iter()
+            .find(|t| t.trig == trig)
+            .unwrap()
     }
 
     #[test]
@@ -566,7 +731,11 @@ mod tlc_projection {
         assert_eq!(graph.edges.len(), 7);
         assert_eq!(graph.states[graph.init[0]], ["none", "none"]);
         assert_eq!(graph.values(0), ["none", "o1", "g1", "done"]);
-        assert_eq!(graph.edges.iter().filter(|e| e.from == e.to).count(), 2, "Touch self-loops");
+        assert_eq!(
+            graph.edges.iter().filter(|e| e.from == e.to).count(),
+            2,
+            "Touch self-loops"
+        );
     }
 
     #[test]
@@ -585,16 +754,35 @@ mod tlc_projection {
         let regions: Vec<&str> = c.children("Gate").map(|s| s.name.as_str()).collect();
         assert_eq!(regions, ["status", "approval"], "most values first");
         let values: Vec<&str> = c.children("status").map(|s| s.name.as_str()).collect();
-        assert_eq!(values, ["status.none", "Open", "Gated", "done"], "a value two variables share is qualified");
+        assert_eq!(
+            values,
+            ["status.none", "Open", "Gated", "done"],
+            "a value two variables share is qualified"
+        );
 
-        assert_eq!(tran(c, "Gated", "Release").when, [["ok"]], "Release needs the approval");
-        assert!(tran(c, "pending", "Decide").when.is_empty(), "pending only ever sits beside Gated");
+        assert_eq!(
+            tran(c, "Gated", "Release").when,
+            [["ok"]],
+            "Release needs the approval"
+        );
+        assert!(
+            tran(c, "pending", "Decide").when.is_empty(),
+            "pending only ever sits beside Gated"
+        );
 
         let create = tran(c, "status.none", "Create");
-        let outcomes: Vec<&str> = create.branches.iter().map(|b| b.guard.as_deref().unwrap()).collect();
+        let outcomes: Vec<&str> = create
+            .branches
+            .iter()
+            .map(|b| b.guard.as_deref().unwrap())
+            .collect();
         assert_eq!(outcomes, ["→ Open, approval.none", "→ Gated, pending"]);
         let gated = tran(c, "approval.none", "Create");
-        assert_eq!(gated.branches.len(), 1, "approval moves only under the gated outcome");
+        assert_eq!(
+            gated.branches.len(),
+            1,
+            "approval moves only under the gated outcome"
+        );
         assert_eq!(gated.branches[0].guard.as_deref(), Some("→ Gated, pending"));
     }
 
@@ -612,7 +800,13 @@ mod tlc_projection {
         let c = &p.chart;
         let (run, _) = Run::start(c);
         let labels: Vec<String> = run.enabled(c).into_iter().map(|d| d.label).collect();
-        assert_eq!(labels, ["Create [→ Open, approval.none]", "Create [→ Gated, pending]"]);
+        assert_eq!(
+            labels,
+            [
+                "Create [→ Open, approval.none]",
+                "Create [→ Gated, pending]"
+            ]
+        );
         let mut gated = run.clone();
         let d = run.enabled(c).into_iter().nth(1).unwrap();
         assert_eq!(d.takes.len(), 2);
@@ -641,11 +835,22 @@ mod tlc_projection {
         // outcome being the one left.
         assert_eq!(
             script,
-            ["Create [→ Gated, pending]", "Decide", "Release", "Touch", "Close", "Touch"]
+            [
+                "Create [→ Gated, pending]",
+                "Decide",
+                "Release",
+                "Touch",
+                "Close",
+                "Touch"
+            ]
         );
         let mut player = Player::new(&p.chart, script.iter().cloned());
         while player.forward(&p.chart) {}
-        assert_eq!(player.cursor(), script.len(), "every scripted label is offered when it comes up");
+        assert_eq!(
+            player.cursor(),
+            script.len(),
+            "every scripted label is offered when it comes up"
+        );
         assert_eq!(p.cover(&graph, &check, 2).len(), 2);
     }
 }

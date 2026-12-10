@@ -77,9 +77,7 @@ fn draw_whisker(
         let x = center_x
             .min(area.right().saturating_sub(1))
             .min(frame_area.right().saturating_sub(1));
-        f.buffer_mut()[(x, y)]
-            .set_char('│')
-            .set_style(dim);
+        f.buffer_mut()[(x, y)].set_char('│').set_style(dim);
     }
 }
 
@@ -170,7 +168,11 @@ fn draw_label(
     let frame_area = f.area();
     for (offset, ch) in label.chars().take(geometry.slot_w as usize).enumerate() {
         let x = label_x + offset as u16;
-        if x < area.right() && x < frame_area.right() && plot_bottom < area.bottom() && plot_bottom < frame_area.bottom() {
+        if x < area.right()
+            && x < frame_area.right()
+            && plot_bottom < area.bottom()
+            && plot_bottom < frame_area.bottom()
+        {
             f.buffer_mut()[(x, plot_bottom)]
                 .set_char(ch)
                 .set_style(Style::default().fg(t.text_muted));

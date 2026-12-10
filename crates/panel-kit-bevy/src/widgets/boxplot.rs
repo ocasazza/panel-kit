@@ -18,12 +18,12 @@
 //!           └─ …
 //! ```
 
+use crate::theme::BevyTheme;
 use bevy::prelude::*;
 use panel_kit_core::badge::Rgb;
-use crate::theme::BevyTheme;
 use panel_kit_core::widgets::charts::{five_num, BoxItemModel, BoxItemView, FiveNum};
 
-use super::{styled_text, series_tints, TextStyle};
+use super::{series_tints, styled_text, TextStyle};
 
 /// Spawn one box-and-whisker row per borrowed five-number summary.
 ///
@@ -397,9 +397,7 @@ mod tests {
     fn figure_entity(app: &App) -> Entity {
         let world = app.world();
         let root = world.resource::<Root>().0;
-        world
-            .get::<Children>(root)
-            .expect("root has children")[0]
+        world.get::<Children>(root).expect("root has children")[0]
     }
 
     /// Rows in spawn order, read through the list container.
@@ -436,8 +434,12 @@ mod tests {
 
     fn label_entity(app: &App, row: Entity) -> Entity {
         let world = app.world();
-        let cell = world.get::<Children>(line_of(app, row)).expect("line children")[0];
-        world.get::<Children>(cell).expect("label cell holds its text")[0]
+        let cell = world
+            .get::<Children>(line_of(app, row))
+            .expect("line children")[0];
+        world
+            .get::<Children>(cell)
+            .expect("label cell holds its text")[0]
     }
 
     fn label_of(app: &App, row: Entity) -> String {
@@ -469,10 +471,7 @@ mod tests {
     fn part(world: &World, entity: Entity) -> Part {
         Part {
             node: world.get::<Node>(entity).expect("part node").clone(),
-            color: world
-                .get::<BackgroundColor>(entity)
-                .expect("part colour")
-                .0,
+            color: world.get::<BackgroundColor>(entity).expect("part colour").0,
         }
     }
 
@@ -571,10 +570,7 @@ mod tests {
             theme.metrics.rem(0.66)
         );
         assert_color(
-            app.world()
-                .get::<TextColor>(label)
-                .expect("label colour")
-                .0,
+            app.world().get::<TextColor>(label).expect("label colour").0,
             theme.text,
         );
     }
@@ -583,7 +579,11 @@ mod tests {
     #[test]
     fn track_height_is_11rem() {
         let theme = test_theme();
-        let app = render(Rows::Views(vec![view("a", summary(0.0, 1.0, 2.0, 3.0, 4.0), None)]));
+        let app = render(Rows::Views(vec![view(
+            "a",
+            summary(0.0, 1.0, 2.0, 3.0, 4.0),
+            None,
+        )]));
         let row = rows_of(&app)[0];
         let world = app.world();
         let track = track_of(&app, row);
@@ -604,14 +604,16 @@ mod tests {
     #[test]
     fn summary_uses_06rem_and_text_muted() {
         let theme = test_theme();
-        let app = render(Rows::Views(vec![view("a", summary(1.0, 2.0, 3.0, 4.0, 5.0), None)]));
+        let app = render(Rows::Views(vec![view(
+            "a",
+            summary(1.0, 2.0, 3.0, 4.0, 5.0),
+            None,
+        )]));
         let row = rows_of(&app)[0];
         let world = app.world();
         let summary_entity = summary_of(&app, row);
 
-        let font = world
-            .get::<TextFont>(summary_entity)
-            .expect("summary font");
+        let font = world.get::<TextFont>(summary_entity).expect("summary font");
         assert_eq!(font.font_size, theme.metrics.rem(0.6));
         assert!(matches!(font.line_height, LineHeight::RelativeToFont(h) if h == 1.2));
         assert_color(
@@ -680,7 +682,11 @@ mod tests {
     fn explicit_colour_overrides_the_palette_and_palette_cycles() {
         let app = render(Rows::Views(vec![
             view("first", summary(0.0, 1.0, 2.0, 3.0, 4.0), None),
-            view("accent", summary(0.0, 1.0, 2.0, 3.0, 4.0), Some((10, 20, 30))),
+            view(
+                "accent",
+                summary(0.0, 1.0, 2.0, 3.0, 4.0),
+                Some((10, 20, 30)),
+            ),
             view("third", summary(0.0, 1.0, 2.0, 3.0, 4.0), None),
         ]));
         let rows = rows_of(&app);
@@ -721,7 +727,11 @@ mod tests {
     /// The whisker has 1px×7px end caps at top:-3px, matching the web.
     #[test]
     fn whisker_has_end_caps() {
-        let app = render(Rows::Views(vec![view("a", summary(1.0, 2.0, 3.0, 4.0, 5.0), None)]));
+        let app = render(Rows::Views(vec![view(
+            "a",
+            summary(1.0, 2.0, 3.0, 4.0, 5.0),
+            None,
+        )]));
         let row = rows_of(&app)[0];
         let world = app.world();
         let track = track_of(&app, row);
@@ -744,11 +754,17 @@ mod tests {
     #[test]
     fn figcaption_is_tracked_uppercase() {
         let theme = test_theme();
-        let app = render(Rows::Views(vec![view("a", summary(0.0, 1.0, 2.0, 3.0, 4.0), None)]));
+        let app = render(Rows::Views(vec![view(
+            "a",
+            summary(0.0, 1.0, 2.0, 3.0, 4.0),
+            None,
+        )]));
         let figure = figure_entity(&app);
         let world = app.world();
         let caption = world.get::<Children>(figure).expect("figure children")[0];
-        let glyphs = world.get::<Children>(caption).expect("tracked caption is a glyph row");
+        let glyphs = world
+            .get::<Children>(caption)
+            .expect("tracked caption is a glyph row");
         let text: String = glyphs
             .iter()
             .map(|g| world.get::<Text>(g).expect("glyph text").0.clone())
@@ -757,7 +773,10 @@ mod tests {
 
         let first = glyphs[0];
         assert_eq!(
-            world.get::<TextFont>(first).expect("caption font").font_size,
+            world
+                .get::<TextFont>(first)
+                .expect("caption font")
+                .font_size,
             theme.metrics.rem(0.62)
         );
         assert_color(

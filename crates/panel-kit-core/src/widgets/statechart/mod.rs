@@ -15,9 +15,9 @@
 
 pub mod layout;
 pub mod machine;
-pub mod qmodel;
 #[cfg(feature = "spec-json")]
 pub mod open;
+pub mod qmodel;
 pub mod sample;
 pub mod tlc;
 

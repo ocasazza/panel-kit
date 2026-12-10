@@ -84,7 +84,12 @@ impl Host {
         let t = self.theme;
         let paths = self.paths();
         let head = HEAD_ROWS + paths.len() as u16;
-        let chart_area = Rect::new(area.x, area.y + head, area.width, area.height.saturating_sub(head + 1));
+        let chart_area = Rect::new(
+            area.x,
+            area.y + head,
+            area.width,
+            area.height.saturating_sub(head + 1),
+        );
         if self.follow {
             if let Some(row) = self.player.step().keys.first().and_then(|k| lay.find(k)) {
                 let row = row as u16;
@@ -96,7 +101,9 @@ impl Host {
         self.scroll = self.scroll.min((lay.rows.len() as u16).saturating_sub(1));
 
         let p = &self.player;
-        let next = p.upcoming(&self.chart).unwrap_or_else(|| "end of script".to_owned());
+        let next = p
+            .upcoming(&self.chart)
+            .unwrap_or_else(|| "end of script".to_owned());
         let outline = match &self.outline {
             Outline::Auto => "auto".to_owned(),
             Outline::Level(d) => format!("level {d}"),
@@ -106,8 +113,14 @@ impl Host {
         let muted = Style::default().fg(t.text_muted);
         let mut lines = vec![
             Line::from(vec![
-                Span::styled("statechart ", Style::default().fg(t.text).add_modifier(Modifier::BOLD)),
-                Span::styled(format!("{} ", sample::ALL[self.model].name), Style::default().fg(t.primary)),
+                Span::styled(
+                    "statechart ",
+                    Style::default().fg(t.text).add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    format!("{} ", sample::ALL[self.model].name),
+                    Style::default().fg(t.primary),
+                ),
                 Span::styled(format!("· outline {outline}"), muted),
             ]),
             Line::from(vec![
@@ -115,15 +128,33 @@ impl Host {
                     if p.playing() { "▶ " } else { "❚❚ " },
                     Style::default().fg(t.tertiary),
                 ),
-                Span::styled(format!("step {} / {} · ", p.cursor(), p.length() - 1), muted),
+                Span::styled(
+                    format!("step {} / {} · ", p.cursor(), p.length() - 1),
+                    muted,
+                ),
                 Span::styled(p.step().label.clone(), Style::default().fg(t.tertiary)),
                 Span::styled(" · next: ", muted),
                 Span::styled(next, Style::default().fg(t.info)),
             ]),
         ];
-        lines.extend(paths.into_iter().map(|path| Line::styled(path, Style::default().fg(t.success))));
-        f.render_widget(Paragraph::new(lines), Rect::new(area.x, area.y, area.width, head.min(area.height)));
-        statechart(f.buffer_mut(), chart_area, &t, TerminalCharset::Unicode, &lay, &marks, self.scroll);
+        lines.extend(
+            paths
+                .into_iter()
+                .map(|path| Line::styled(path, Style::default().fg(t.success))),
+        );
+        f.render_widget(
+            Paragraph::new(lines),
+            Rect::new(area.x, area.y, area.width, head.min(area.height)),
+        );
+        statechart(
+            f.buffer_mut(),
+            chart_area,
+            &t,
+            TerminalCharset::Unicode,
+            &lay,
+            &marks,
+            self.scroll,
+        );
         if area.height > 0 {
             let hint = "space play · [ back · ] step · 0 start · m sample · a auto · 1-9 level · A all · ↑↓ scroll · q quit";
             f.render_widget(
@@ -156,7 +187,10 @@ impl Host {
             KeyCode::PageDown => self.scroll_by(page as i32),
             _ => return false,
         }
-        if !matches!(code, KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown) {
+        if !matches!(
+            code,
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown
+        ) {
             self.follow = true;
         }
         false
@@ -203,11 +237,22 @@ fn check_offscreen() -> Result<(), String> {
     let mut failures = Vec::new();
     for (model, s) in sample::ALL.iter().enumerate() {
         let mut host = Host::new(model);
-        let rows = layout(&host.chart, &Outline::All.folds(&host.chart, &[]), Options::default()).rows.len();
-        let mut terminal = Terminal::new(TestBackend::new(160, rows as u16 + 12)).map_err(|e| e.to_string())?;
+        let rows = layout(
+            &host.chart,
+            &Outline::All.folds(&host.chart, &[]),
+            Options::default(),
+        )
+        .rows
+        .len();
+        let mut terminal =
+            Terminal::new(TestBackend::new(160, rows as u16 + 12)).map_err(|e| e.to_string())?;
         for step in 0..=s.script.len() {
             if step > 0 && !host.player.forward(&host.chart) {
-                failures.push(format!("{}: step {step} `{}` refused", s.name, s.script[step - 1]));
+                failures.push(format!(
+                    "{}: step {step} `{}` refused",
+                    s.name,
+                    s.script[step - 1]
+                ));
                 break;
             }
             terminal.draw(|f| host.draw(f)).map_err(|e| e.to_string())?;
@@ -220,13 +265,19 @@ fn check_offscreen() -> Result<(), String> {
                 .collect();
             for leaf in host.player.run().leaves() {
                 if !chart.contains(leaf.as_str()) {
-                    failures.push(format!("{}: step {step}: active `{leaf}` not in the chart", s.name));
+                    failures.push(format!(
+                        "{}: step {step}: active `{leaf}` not in the chart",
+                        s.name
+                    ));
                 }
             }
         }
     }
     if failures.is_empty() {
-        println!("statechart_tui: {} samples played offscreen", sample::ALL.len());
+        println!(
+            "statechart_tui: {} samples played offscreen",
+            sample::ALL.len()
+        );
         Ok(())
     } else {
         Err(failures.join("\n"))

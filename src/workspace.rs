@@ -350,7 +350,11 @@ pub fn handle_pointer_move<K: PanelKind>(
 
 /// Settle root pointer gestures and persist the settled layout.
 pub fn handle_pointer_up<K: PanelKind>(workspace: &PanelWorkspace<K>, event: &DioxusPointerEvent) {
-    settle_pointer(workspace, event, PointerEventKind::Up(PointerButton::Primary));
+    settle_pointer(
+        workspace,
+        event,
+        PointerEventKind::Up(PointerButton::Primary),
+    );
 }
 
 /// Abandon a pointer gesture the browser cancelled: a lifted tile flies home.

@@ -135,7 +135,8 @@ fn parent<'a>(chart: &'a Statechart, name: &str) -> Option<&'a str> {
 
 /// Whether every disjunction of a state guard has an active state.
 fn holds(when: &[Vec<String>], active: &HashSet<&str>) -> bool {
-    when.iter().all(|any| any.iter().any(|s| active.contains(s.as_str())))
+    when.iter()
+        .all(|any| any.iter().any(|s| active.contains(s.as_str())))
 }
 
 /// The handlers one active leaf offers for each signal, innermost first.
@@ -143,7 +144,9 @@ fn offers<'a>(chart: &'a Statechart, leaf: &str, active: &HashSet<&str>) -> Vec<
     let mut out = Vec::new();
     let mut closed: HashSet<&str> = HashSet::new();
     for name in chart.ancestry(leaf) {
-        let Some(state) = chart.state(name) else { continue };
+        let Some(state) = chart.state(name) else {
+            continue;
+        };
         for (i, tran) in state.trans.iter().enumerate() {
             if closed.contains(tran.trig.as_str()) || !holds(&tran.when, active) {
                 continue;
@@ -152,14 +155,29 @@ fn offers<'a>(chart: &'a Statechart, leaf: &str, active: &HashSet<&str>) -> Vec<
             if tran.branches.is_empty() {
                 out.push((
                     tran.trig.as_str(),
-                    Take { state: state.name.clone(), key: tkey, guards: Vec::new(), tran: i, path: Vec::new() },
+                    Take {
+                        state: state.name.clone(),
+                        key: tkey,
+                        guards: Vec::new(),
+                        tran: i,
+                        path: Vec::new(),
+                    },
                 ));
                 closed.insert(&tran.trig);
                 continue;
             }
             for (path, guards) in paths(&tran.branches) {
                 let key = path.iter().fold(tkey.clone(), |k, &j| key::branch(&k, j));
-                out.push((tran.trig.as_str(), Take { state: state.name.clone(), key, guards, tran: i, path }));
+                out.push((
+                    tran.trig.as_str(),
+                    Take {
+                        state: state.name.clone(),
+                        key,
+                        guards,
+                        tran: i,
+                        path,
+                    },
+                ));
             }
             if !can_fall(&tran.branches) {
                 closed.insert(&tran.trig);
@@ -204,7 +222,10 @@ impl Run {
         let order = chart.index();
         let mut leaves: Vec<String> = leaves.into_iter().map(Into::into).collect();
         leaves.sort_by_key(|l| order.get(l.as_str()).copied().unwrap_or(usize::MAX));
-        Run { leaves, history: HashMap::new() }
+        Run {
+            leaves,
+            history: HashMap::new(),
+        }
     }
 
     /// The active leaves, in drawing order.
@@ -228,7 +249,13 @@ impl Run {
 
     /// Enter `s`, then its regions (parallel) or the substate on a required
     /// path, else the initial transition's target, down to leaves.
-    fn enter(&mut self, chart: &Statechart, s: &str, required: &mut HashSet<String>, entered: &mut Vec<String>) {
+    fn enter(
+        &mut self,
+        chart: &Statechart,
+        s: &str,
+        required: &mut HashSet<String>,
+        entered: &mut Vec<String>,
+    ) {
         if entered.iter().any(|e| e == s) {
             return;
         }
@@ -244,16 +271,20 @@ impl Run {
             }
             return;
         }
-        let next = kids.iter().copied().find(|k| required.contains(*k)).or_else(|| {
-            let initial = chart.state(s)?.initial.as_ref()?;
-            if initial.target == s || !chart.contains(s, &initial.target) {
-                return None;
-            }
-            let path = path_down(chart, Some(s), &initial.target);
-            let first = path.first()?.clone();
-            required.extend(path);
-            kids.iter().copied().find(|k| *k == first)
-        });
+        let next = kids
+            .iter()
+            .copied()
+            .find(|k| required.contains(*k))
+            .or_else(|| {
+                let initial = chart.state(s)?.initial.as_ref()?;
+                if initial.target == s || !chart.contains(s, &initial.target) {
+                    return None;
+                }
+                let path = path_down(chart, Some(s), &initial.target);
+                let first = path.first()?.clone();
+                required.extend(path);
+                kids.iter().copied().find(|k| *k == first)
+            });
         match next {
             Some(kid) => self.enter(chart, kid, required, entered),
             None => self.leaves.push(s.to_owned()),
@@ -265,7 +296,11 @@ impl Run {
     pub fn enabled(&self, chart: &Statechart) -> Vec<Dispatch> {
         let active_names = self.active(chart);
         let active: HashSet<&str> = active_names.iter().map(String::as_str).collect();
-        let per_leaf: Vec<Vec<(&str, Take)>> = self.leaves.iter().map(|l| offers(chart, l, &active)).collect();
+        let per_leaf: Vec<Vec<(&str, Take)>> = self
+            .leaves
+            .iter()
+            .map(|l| offers(chart, l, &active))
+            .collect();
         let mut trigs: Vec<&str> = Vec::new();
         for (trig, _) in per_leaf.iter().flatten() {
             if !trigs.contains(trig) {
@@ -277,7 +312,11 @@ impl Run {
             // One group per distinct set of options a region offers.
             let mut groups: Vec<Vec<&Take>> = Vec::new();
             for offer in &per_leaf {
-                let group: Vec<&Take> = offer.iter().filter(|(t, _)| *t == trig).map(|(_, take)| take).collect();
+                let group: Vec<&Take> = offer
+                    .iter()
+                    .filter(|(t, _)| *t == trig)
+                    .map(|(_, take)| take)
+                    .collect();
                 if !group.is_empty() && !groups.contains(&group) {
                     groups.push(group);
                 }
@@ -294,7 +333,10 @@ impl Run {
                         .filter(|take| {
                             !groups.iter().enumerate().any(|(gj, other)| {
                                 gj != gi
-                                    && other.iter().any(|o| o.state != take.state && chart.contains(&take.state, &o.state))
+                                    && other.iter().any(|o| {
+                                        o.state != take.state
+                                            && chart.contains(&take.state, &o.state)
+                                    })
                             })
                         })
                         .collect()
@@ -304,7 +346,13 @@ impl Run {
             // A region whose every option is a guarded outcome may sit out.
             let vocab: Vec<HashSet<String>> = pruned
                 .iter()
-                .map(|group| group.iter().map(|t| decision(t)).filter(|d| !d.is_empty()).collect())
+                .map(|group| {
+                    group
+                        .iter()
+                        .map(|t| decision(t))
+                        .filter(|d| !d.is_empty())
+                        .collect()
+                })
                 .collect();
             let mut combos: Vec<Vec<(usize, &Take)>> = vec![Vec::new()];
             for (gi, group) in pruned.iter().enumerate() {
@@ -328,8 +376,11 @@ impl Run {
             }
             let mut seen: Vec<Vec<String>> = Vec::new();
             for combo in combos {
-                let chosen: HashSet<String> =
-                    combo.iter().map(|(_, t)| decision(t)).filter(|d| !d.is_empty()).collect();
+                let chosen: HashSet<String> = combo
+                    .iter()
+                    .map(|(_, t)| decision(t))
+                    .filter(|d| !d.is_empty())
+                    .collect();
                 // A decision named in several regions is made once.
                 let agrees = combo.iter().all(|(gi, t)| {
                     let own = decision(t);
@@ -344,7 +395,9 @@ impl Run {
                 let takes: Vec<Take> = combo
                     .iter()
                     .filter(|(_, take)| {
-                        !combo.iter().any(|(_, o)| o.state != take.state && chart.contains(&take.state, &o.state))
+                        !combo.iter().any(|(_, o)| {
+                            o.state != take.state && chart.contains(&take.state, &o.state)
+                        })
                     })
                     .map(|(_, take)| (*take).clone())
                     .collect();
@@ -363,7 +416,11 @@ impl Run {
                         }
                     }
                 }
-                out.push(Dispatch { trig: trig.to_owned(), takes, label });
+                out.push(Dispatch {
+                    trig: trig.to_owned(),
+                    takes,
+                    label,
+                });
             }
         }
         out
@@ -373,7 +430,9 @@ impl Run {
     pub fn dispatch(&mut self, chart: &Statechart, dispatch: &Dispatch) -> Step {
         let (mut exited, mut entered) = (Vec::new(), Vec::new());
         for take in &dispatch.takes {
-            let tran = chart.state(&take.state).and_then(|s| s.trans.get(take.tran));
+            let tran = chart
+                .state(&take.state)
+                .and_then(|s| s.trans.get(take.tran));
             let mut target = tran.and_then(|t| t.target.as_ref());
             let mut branches = tran.map_or(&[][..], |t| &t.branches);
             for &j in &take.path {
@@ -386,7 +445,8 @@ impl Run {
             }
         }
         let order = chart.index();
-        self.leaves.sort_by_key(|l| order.get(l.as_str()).copied().unwrap_or(usize::MAX));
+        self.leaves
+            .sort_by_key(|l| order.get(l.as_str()).copied().unwrap_or(usize::MAX));
         Step {
             trig: dispatch.trig.clone(),
             states: dispatch.takes.iter().map(|t| t.state.clone()).collect(),
@@ -437,8 +497,17 @@ impl Run {
         let gone: Vec<String> = out.into_iter().map(|(_, s)| s).collect();
         for s in &gone {
             if chart.state(s).is_some_and(|st| st.history.is_some()) {
-                let kids: Vec<String> = gone.iter().filter(|k| parent(chart, k) == Some(s.as_str())).cloned().collect();
-                let leaves: Vec<String> = self.leaves.iter().filter(|l| chart.contains(s, l)).cloned().collect();
+                let kids: Vec<String> = gone
+                    .iter()
+                    .filter(|k| parent(chart, k) == Some(s.as_str()))
+                    .cloned()
+                    .collect();
+                let leaves: Vec<String> = self
+                    .leaves
+                    .iter()
+                    .filter(|l| chart.contains(s, l))
+                    .cloned()
+                    .collect();
                 self.history.insert(s.clone(), (kids, leaves));
             }
         }
@@ -447,7 +516,11 @@ impl Run {
 
         // Enter down to the target, through its history when asked.
         let mut required: HashSet<String> = path_down(chart, lca, to).into_iter().collect();
-        if let Some(history) = chart.state(to).and_then(|s| s.history.as_ref()).filter(|_| target.via_history) {
+        if let Some(history) = chart
+            .state(to)
+            .and_then(|s| s.history.as_ref())
+            .filter(|_| target.via_history)
+        {
             match (self.history.get(to), history.kind) {
                 (Some((kids, _)), HistoryKind::Shallow) => required.extend(kids.iter().cloned()),
                 (Some((_, leaves)), HistoryKind::Deep) => {
@@ -456,7 +529,9 @@ impl Run {
                     }
                 }
                 (None, _) => {
-                    if let Some(default) = history.target.as_deref().filter(|t| chart.contains(to, t)) {
+                    if let Some(default) =
+                        history.target.as_deref().filter(|t| chart.contains(to, t))
+                    {
                         required.extend(path_down(chart, Some(to), default));
                     }
                 }
@@ -521,7 +596,12 @@ impl Player {
     /// the states whose transitions produced them (see `Outline::Auto`).
     pub fn path_states(&self) -> Vec<&str> {
         let step = self.step();
-        self.run().leaves().iter().chain(&step.states).map(String::as_str).collect()
+        self.run()
+            .leaves()
+            .iter()
+            .chain(&step.states)
+            .map(String::as_str)
+            .collect()
     }
 
     /// Every recorded step, the future past the cursor included.
@@ -556,7 +636,10 @@ impl Player {
 
     fn scripted(&self, chart: &Statechart) -> Option<Dispatch> {
         let label = self.script.get(self.cursor)?;
-        self.run().enabled(chart).into_iter().find(|d| &d.label == label)
+        self.run()
+            .enabled(chart)
+            .into_iter()
+            .find(|d| &d.label == label)
     }
 
     /// One step forward; `false` at the end of the recording and script.

@@ -77,7 +77,10 @@ pub fn flame_bands(spans: &[FlameSpanModel], width: f64) -> Vec<FlameBand> {
     let mut children_totals = vec![0.0f64; spans.len()];
     let mut stack: Vec<usize> = Vec::new();
     for (index, span) in spans.iter().enumerate() {
-        while stack.last().is_some_and(|&parent| spans[parent].depth >= span.depth) {
+        while stack
+            .last()
+            .is_some_and(|&parent| spans[parent].depth >= span.depth)
+        {
             stack.pop();
         }
         if let Some(&parent) = stack.last() {
@@ -102,7 +105,12 @@ pub fn flame_bands(spans: &[FlameSpanModel], width: f64) -> Vec<FlameBand> {
                 open.pop();
             }
             let (cursor, right, total, extent) = match open.last() {
-                Some(parent) => (parent.cursor, parent.x1, parent.children_total, parent.width),
+                Some(parent) => (
+                    parent.cursor,
+                    parent.x1,
+                    parent.children_total,
+                    parent.width,
+                ),
                 None => (root_cursor, width, root_total, width),
             };
             let share = if total > 0.0 {

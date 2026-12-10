@@ -18,9 +18,9 @@ pub mod graph;
 pub mod hints;
 pub mod inline;
 pub mod meter;
-pub mod pills;
 pub mod panel;
 pub mod panel_layout;
+pub mod pills;
 pub mod root;
 pub mod scroll;
 pub mod selection;
@@ -30,21 +30,21 @@ pub mod status;
 pub mod table;
 pub mod trace;
 
-pub use button::Button;
 pub use build_progress::PanelHydrating;
-pub use forms::{
-    CheckRow, ChoiceModel, ControlModel, FieldModel, FieldValue, Form, FormAction, FormInput,
-    FormModel, FormState, IntRow, Slider, TextEntry, TextRow,
-};
-pub use selection::SelectableCard;
-pub use inline::inline_content;
-pub use statechart::StatechartView;
+pub use button::Button;
 pub use cascade::{CascadeAction, CascadeItem, CascadeState, CascadingDropdown};
 pub use data_table::{
     csv, tsv, write_csv, write_tsv, Control, DataColumnSpec, DataTable, TableData,
     TableDataBuilder, Value,
 };
 pub use dropdown::{Dropdown, DropdownAction, DropdownItem, DropdownState};
+pub use forms::{
+    CheckRow, ChoiceModel, ControlModel, FieldModel, FieldValue, Form, FormAction, FormInput,
+    FormModel, FormState, IntRow, Slider, TextEntry, TextRow,
+};
+pub use inline::inline_content;
+pub use selection::SelectableCard;
+pub use statechart::StatechartView;
 
 use dioxus::prelude::*;
 use panel_kit_core::badge::BadgeAction;
@@ -64,7 +64,9 @@ pub fn content_view(
         ContentView::Editor { binding } => rsx! {
             div { class: "pk-content pk-content-editor", role: "group", aria_label: "editor content {binding}", "data-binding": "{binding}" }
         },
-        ContentView::External { component, binding, .. } => rsx! {
+        ContentView::External {
+            component, binding, ..
+        } => rsx! {
             div {
                 class: "pk-content pk-content-external",
                 role: "group",

@@ -139,7 +139,11 @@ fn moves(step: &Step) -> String {
 
 /// `a, b`: the states whose transitions a dispatch takes.
 fn handlers(d: &Dispatch) -> String {
-    d.takes.iter().map(|t| t.state.as_str()).collect::<Vec<_>>().join(", ")
+    d.takes
+        .iter()
+        .map(|t| t.state.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn step_class(i: usize, now: usize) -> &'static str {
@@ -181,11 +185,23 @@ impl Host {
 
 /// Deepest nesting level of `chart`; top-level states are 1.
 fn depth(chart: &Statechart) -> u32 {
-    chart.states.iter().map(|s| chart.ancestry(&s.name).len() as u32).max().unwrap_or(1)
+    chart
+        .states
+        .iter()
+        .map(|s| chart.ancestry(&s.name).len() as u32)
+        .max()
+        .unwrap_or(1)
 }
 
 fn chart_panel(host: Host, chart: Rc<Statechart>, lay: &Layout, marks: &Marks) -> Element {
-    let Host { mut outline, mut actions, mut hover, mut selected, player, .. } = host;
+    let Host {
+        mut outline,
+        mut actions,
+        mut hover,
+        mut selected,
+        player,
+        ..
+    } = host;
     let mode = outline();
     let levels = 1..depth(&chart);
     let toggle_chart = chart.clone();
@@ -247,7 +263,12 @@ fn chart_panel(host: Host, chart: Rc<Statechart>, lay: &Layout, marks: &Marks) -
 }
 
 fn run_panel(host: Host, chart: Rc<Statechart>) -> Element {
-    let Host { mut hover, mut player, mut speed, .. } = host;
+    let Host {
+        mut hover,
+        mut player,
+        mut speed,
+        ..
+    } = host;
     let p = player.read();
     let cursor = p.cursor();
     let recorded = p.steps().len();
@@ -260,7 +281,14 @@ fn run_panel(host: Host, chart: Rc<Statechart>) -> Element {
         .run()
         .leaves()
         .iter()
-        .map(|leaf| chart.ancestry(leaf).into_iter().rev().map(str::to_owned).collect())
+        .map(|leaf| {
+            chart
+                .ancestry(leaf)
+                .into_iter()
+                .rev()
+                .map(str::to_owned)
+                .collect()
+        })
         .collect();
     drop(p);
     let (c1, c2, c3) = (chart.clone(), chart.clone(), chart.clone());
@@ -357,7 +385,11 @@ fn run_panel(host: Host, chart: Rc<Statechart>) -> Element {
 }
 
 fn trace_panel(host: Host) -> Element {
-    let Host { mut hover, mut player, .. } = host;
+    let Host {
+        mut hover,
+        mut player,
+        ..
+    } = host;
     let p = player.read();
     let now = p.cursor();
     let steps: Vec<Step> = p.steps().cloned().collect();
@@ -433,11 +465,23 @@ fn App() -> Element {
 
     // Keep the current step in view, in the chart and in the trace, as the run moves.
     use_effect(move || {
-        let key = host.player.read().step().keys.first().cloned().unwrap_or_default();
-        let Some(doc) = web_sys::window().and_then(|w| w.document()) else { return };
+        let key = host
+            .player
+            .read()
+            .step()
+            .keys
+            .first()
+            .cloned()
+            .unwrap_or_default();
+        let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+            return;
+        };
         let view = web_sys::ScrollIntoViewOptions::new();
         view.set_block(web_sys::ScrollLogicalPosition::Nearest);
-        for selector in [format!("rect[data-key=\"{key}\"]"), ".sc-trace li.now".to_owned()] {
+        for selector in [
+            format!("rect[data-key=\"{key}\"]"),
+            ".sc-trace li.now".to_owned(),
+        ] {
             if let Ok(Some(el)) = doc.query_selector(&selector) {
                 el.scroll_into_view_with_scroll_into_view_options(&view);
             }
@@ -464,7 +508,13 @@ fn App() -> Element {
     let active = player.run().active(&chart);
     let fired = player.step().keys.clone();
     drop(player);
-    let lay = layout(&chart, &folds, Options { actions: (host.actions)() });
+    let lay = layout(
+        &chart,
+        &folds,
+        Options {
+            actions: (host.actions)(),
+        },
+    );
     let focus = (host.hover)().or((host.selected)());
     let marks = lay.marks(&chart, focus.as_deref(), &active, &fired);
     let inspected = (host.selected)().and_then(|key| lay.find(&key));
@@ -519,7 +569,9 @@ fn App() -> Element {
             "statechart.chart" => chart_panel(host, bind_chart.clone(), &lay, &marks),
             "statechart.run" => run_panel(host, bind_chart.clone()),
             "statechart.trace" => trace_panel(host),
-            "statechart.inspect" => inspect_panel(inspected.map(|i| &lay.rows[i]), shown.note.as_deref()),
+            "statechart.inspect" => {
+                inspect_panel(inspected.map(|i| &lay.rows[i]), shown.note.as_deref())
+            }
             other => rsx! { span { class: "sc-muted", "unbound: {other}" } },
         }
     };

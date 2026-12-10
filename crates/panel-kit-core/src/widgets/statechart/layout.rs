@@ -235,7 +235,9 @@ impl Folds {
             chart
                 .states
                 .iter()
-                .filter(|s| has_contents(chart, &s.name) && chart.ancestry(&s.name).len() as u32 == depth)
+                .filter(|s| {
+                    has_contents(chart, &s.name) && chart.ancestry(&s.name).len() as u32 == depth
+                })
                 .map(|s| key::state(&s.name))
                 .collect(),
         )
@@ -406,7 +408,14 @@ impl<'a> Builder<'a> {
         self.rows.len() - 1
     }
 
-    fn choice(&mut self, row: usize, key: &str, owner: &'a str, depth: u32, branches: &'a [Branch]) {
+    fn choice(
+        &mut self,
+        row: usize,
+        key: &str,
+        owner: &'a str,
+        depth: u32,
+        branches: &'a [Branch],
+    ) {
         if branches.is_empty() {
             return;
         }
@@ -493,10 +502,23 @@ impl<'a> Builder<'a> {
         }
         let name = state.name.as_str();
         let skey = key::state(name);
-        let row = self.push(skey.clone(), RowKind::State, depth, Some(name), name.to_owned(), None, None, Goes::Nowhere);
+        let row = self.push(
+            skey.clone(),
+            RowKind::State,
+            depth,
+            Some(name),
+            name.to_owned(),
+            None,
+            None,
+            Goes::Nowhere,
+        );
         self.rows[row].super_row = super_row;
         self.rows[row].parallel = state.parallel;
-        self.rows[row].region = state.parent.as_deref().and_then(|p| chart.state(p)).is_some_and(|p| p.parallel);
+        self.rows[row].region = state
+            .parent
+            .as_deref()
+            .and_then(|p| chart.state(p))
+            .is_some_and(|p| p.parallel);
         let kids = self.kids.get(&Some(name)).cloned().unwrap_or_default();
         let has_contents = !kids.is_empty()
             || state.entry.is_some()
@@ -539,8 +561,20 @@ impl<'a> Builder<'a> {
             );
         }
         if let Some(history) = &state.history {
-            let goes = history.target.as_deref().map_or(Goes::Internal, Goes::Default);
-            let at = self.push(key::history(name), RowKind::History, inner, Some(name), String::new(), None, None, goes);
+            let goes = history
+                .target
+                .as_deref()
+                .map_or(Goes::Internal, Goes::Default);
+            let at = self.push(
+                key::history(name),
+                RowKind::History,
+                inner,
+                Some(name),
+                String::new(),
+                None,
+                None,
+                goes,
+            );
             self.rows[at].history = Some(history.kind);
         }
         for (i, tran) in state.trans.iter().enumerate() {
@@ -660,7 +694,12 @@ pub fn layout(chart: &Statechart, folds: &Folds, opts: Options) -> Layout {
             Goes::Default(name) => (*name, Arrow::Rail),
             Goes::To(t) if t.via_history => (
                 t.state.as_str(),
-                Arrow::History(chart.state(&t.state).and_then(|s| s.history.as_ref()).map(|h| h.kind)),
+                Arrow::History(
+                    chart
+                        .state(&t.state)
+                        .and_then(|s| s.history.as_ref())
+                        .map(|h| h.kind),
+                ),
             ),
             Goes::To(t) => (t.state.as_str(), Arrow::Rail),
         };
@@ -835,8 +874,7 @@ impl Layout {
             }
         }
         for (i, row) in self.rows.iter().enumerate() {
-            if row.kind == RowKind::State
-                && row.owner.as_ref().is_some_and(|o| active.contains(o))
+            if row.kind == RowKind::State && row.owner.as_ref().is_some_and(|o| active.contains(o))
             {
                 rows[i].active = true;
             }
