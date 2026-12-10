@@ -692,6 +692,7 @@ fn layout_flags_regions_and_auto_keeps_every_active_region_open() {
 }
 
 mod tlc_projection {
+    use super::super::lint::lint;
     use super::super::machine::{Player, Run};
     use super::super::tlc::{names_from_tla, project, read_dot, Options};
     use super::super::Statechart;
@@ -852,5 +853,231 @@ mod tlc_projection {
             "every scripted label is offered when it comes up"
         );
         assert_eq!(p.cover(&graph, &check, 2).len(), 2);
+    }
+
+    #[test]
+    fn a_region_tlc_only_stutters_in_is_an_end_not_a_dead_end() {
+        let (_, p) = gate();
+        let found = lint(&p.chart);
+        assert!(found.dead_ends.is_empty(), "{found:?}");
+        assert_eq!(found.ends, ["done"]);
+    }
+
+    #[test]
+    fn a_tlc_deadlock_is_a_dead_end() {
+        // Without its Touch stutter, `done` has no step at all.
+        let dot: String = DOT
+            .lines()
+            .filter(|l| !l.contains("-8085391085174266444 -> -8085391085174266444"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let graph = read_dot(&dot).unwrap();
+        let names = names_from_tla(TLA);
+        let rename = |_: &str, v: &str| names.get(v).cloned().unwrap_or_else(|| v.to_owned());
+        let p = project(
+            &graph,
+            &Options {
+                name: "Gate",
+                regions: None,
+                rename: &rename,
+            },
+        );
+        let found = lint(&p.chart);
+        assert_eq!(found.dead_ends, ["done"]);
+        assert!(found.ends.is_empty(), "{found:?}");
+    }
+}
+
+mod lint_checks {
+    use super::super::lint::{exits, lint, Exit};
+    use super::super::{sample, Branch, State, Statechart, Target, Tran};
+    use super::chart;
+
+    fn to(state: &str) -> Option<Target> {
+        Some(Target {
+            state: state.to_owned(),
+            via_history: false,
+        })
+    }
+
+    fn state(name: &str, parent: Option<&str>, trans: Vec<Tran>) -> State {
+        State {
+            name: name.to_owned(),
+            parent: parent.map(str::to_owned),
+            trans,
+            ..State::default()
+        }
+    }
+
+    fn tran(trig: &str, target: Option<&str>) -> Tran {
+        Tran {
+            trig: trig.to_owned(),
+            target: target.and_then(to),
+            ..Tran::default()
+        }
+    }
+
+    fn machine(states: Vec<State>) -> Statechart {
+        Statechart {
+            name: "m".to_owned(),
+            states,
+            ..Statechart::default()
+        }
+    }
+
+    #[test]
+    fn a_leaf_leaves_through_its_superstates_transitions() {
+        let t = chart(sample::TOASTER);
+        let out = exits(&t, "toasting");
+        let open = Exit {
+            on: "doorClosed",
+            trig: "OPEN",
+            to: vec!["doorOpen"],
+        };
+        assert!(out.contains(&open), "{out:?}");
+        assert!(
+            out.iter().any(|e| e.trig == "BAKE"),
+            "BAKE leaves toasting for baking"
+        );
+        assert!(
+            !out.iter().any(|e| e.trig == "TOAST"),
+            "TOAST lands inside toasting"
+        );
+        assert!(lint(&t).dead_ends.is_empty(), "{:?}", lint(&t));
+    }
+
+    #[test]
+    fn a_leaf_with_no_way_out_is_a_dead_end() {
+        let m = machine(vec![
+            state("a", None, vec![tran("GO", Some("b"))]),
+            // A self-transition and an internal one both stay in `b`.
+            state(
+                "b",
+                None,
+                vec![tran("AGAIN", Some("b")), tran("TICK", None)],
+            ),
+        ]);
+        assert!(exits(&m, "b").is_empty());
+        let found = lint(&m);
+        assert_eq!(found.dead_ends, ["b"]);
+        assert!(found.ends.is_empty());
+    }
+
+    #[test]
+    fn a_choice_segment_target_is_a_way_out() {
+        let mut check = tran("CHECK", None);
+        check.branches = vec![
+            Branch {
+                guard: Some("ok".to_owned()),
+                target: to("a"),
+                ..Branch::default()
+            },
+            Branch {
+                guard: None,
+                ..Branch::default()
+            },
+        ];
+        let m = machine(vec![
+            state("a", None, vec![tran("GO", Some("b"))]),
+            state("b", None, vec![check]),
+        ]);
+        assert_eq!(
+            exits(&m, "b"),
+            [Exit {
+                on: "b",
+                trig: "CHECK",
+                to: vec!["a"]
+            }]
+        );
+        assert!(lint(&m).dead_ends.is_empty());
+    }
+
+    #[test]
+    fn a_terminal_leaf_is_an_end_not_a_dead_end() {
+        let mut done = state("done", None, Vec::new());
+        done.terminal = true;
+        let m = machine(vec![
+            state("a", None, vec![tran("FINISH", Some("done"))]),
+            done,
+        ]);
+        let found = lint(&m);
+        assert!(found.dead_ends.is_empty());
+        assert_eq!(found.ends, ["done"]);
+    }
+
+    #[test]
+    fn a_terminal_leaf_no_step_reaches_is_not_an_end() {
+        // A value chosen once at the start and never changed (a TLC constant).
+        let mut fixed = state("fixed", None, Vec::new());
+        fixed.terminal = true;
+        let m = machine(vec![
+            state("a", None, vec![tran("GO", Some("b"))]),
+            state("b", None, vec![tran("BACK", Some("a"))]),
+            fixed,
+        ]);
+        let found = lint(&m);
+        assert_eq!(found, super::super::lint::Lint::default());
+    }
+
+    #[test]
+    fn every_sample_has_a_way_out_of_every_state() {
+        for s in sample::ALL {
+            let found = lint(&(s.chart)());
+            assert!(found.dead_ends.is_empty(), "{}: {found:?}", s.name);
+        }
+    }
+}
+
+#[cfg(feature = "spec-json")]
+mod open_lint {
+    use super::super::open::open;
+    use super::super::sample;
+
+    const DOT: &str = include_str!("models/gate.dot");
+    const TLA: &str = include_str!("models/gate.tla");
+
+    fn gate(dot: &str) -> Vec<(String, String)> {
+        vec![
+            ("Gate.dot".to_owned(), dot.to_owned()),
+            ("Gate.tla".to_owned(), TLA.to_owned()),
+        ]
+    }
+
+    #[test]
+    fn a_tlc_dump_reports_its_ends_in_the_note() {
+        let opened = open(&gate(DOT)).unwrap();
+        assert!(opened.lint.clean());
+        let note = opened.note.unwrap();
+        assert!(
+            note.ends_with("every state has a way out; ends here by design: done."),
+            "{note}"
+        );
+    }
+
+    #[test]
+    fn a_deadlocked_dump_reports_a_dead_end() {
+        let dot: String = DOT
+            .lines()
+            .filter(|l| !l.contains("-8085391085174266444 -> -8085391085174266444"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let opened = open(&gate(&dot)).unwrap();
+        assert_eq!(opened.lint.dead_ends, ["done"]);
+        assert!(opened
+            .note
+            .unwrap()
+            .contains("dead ends (no way out): done"));
+    }
+
+    #[test]
+    fn a_qmodel_and_a_json_chart_are_linted_too() {
+        let toaster = open(&[("toaster.qmodel".to_owned(), sample::TOASTER.to_owned())]).unwrap();
+        assert!(toaster.lint.clean());
+        assert_eq!(toaster.note.as_deref(), Some("every state has a way out"));
+
+        let stuck = r#"{"name":"m","states":[{"name":"a","trans":[{"trig":"GO","target":{"state":"b"}}]},{"name":"b"}]}"#;
+        let json = open(&[("m.json".to_owned(), stuck.to_owned())]).unwrap();
+        assert_eq!(json.lint.dead_ends, ["b"]);
+        assert_eq!(json.note.as_deref(), Some("dead ends (no way out): b"));
     }
 }

@@ -367,6 +367,10 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
         ..State::default()
     }];
     let init = graph.init[0];
+    let mut has_step = vec![false; graph.states.len()];
+    for e in &graph.edges {
+        has_step[e.from] = true;
+    }
     for (r, &v) in regions.iter().enumerate() {
         states.push(State {
             name: graph.vars[v].clone(),
@@ -412,10 +416,17 @@ pub fn project(graph: &Graph, opts: &Options<'_>) -> Projection {
                     });
                 }
             }
+            // An end the model declares: TLC never moves this region off
+            // `val`, and every graph state holding it has a step (a stutter
+            // at least), so none of them is a deadlock.
+            let holds = |s: usize| graph.states[s][v] == **val;
+            let leaves = graph.edges.iter().any(|e| holds(e.from) && !holds(e.to));
+            let deadlock = (0..graph.states.len()).any(|s| holds(s) && !has_step[s]);
             states.push(State {
                 name: names[r][*val].clone(),
                 parent: Some(graph.vars[v].clone()),
                 trans,
+                terminal: !leaves && !deadlock,
                 ..State::default()
             });
         }

@@ -335,6 +335,7 @@ fn state(node: &Node) -> Result<State, Error> {
         initial: initial(node)?,
         history,
         trans,
+        terminal: false,
     })
 }
 

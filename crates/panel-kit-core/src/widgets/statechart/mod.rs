@@ -12,8 +12,11 @@
 //! - [`machine::Run`]: the active configuration (one leaf per region), the
 //!   events it handles, and dispatch with exit/entry sets and history;
 //!   [`machine::Player`] records, plays and rewinds a run.
+//! - [`lint::lint`]: states with no way out, own or inherited from a
+//!   superstate; [`lint::exits`] lists a state's ways out.
 
 pub mod layout;
+pub mod lint;
 pub mod machine;
 #[cfg(feature = "spec-json")]
 pub mod open;
@@ -67,6 +70,10 @@ pub struct State {
     /// Transitions, in evaluation order.
     #[serde(default)]
     pub trans: Vec<Tran>,
+    /// An intended end: the machine may stay here for good, so [`lint`]
+    /// reports it as an end rather than a dead end.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub terminal: bool,
 }
 
 /// An initial transition.
