@@ -1,3 +1,19 @@
+# [2.3.0](https://github.com/ocasazza/panel-kit/compare/v2.2.0...v2.3.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **bevy:** the min scale label sits at the bottom of the plot ([2c6ab63](https://github.com/ocasazza/panel-kit/commit/2c6ab63c6649b1fc7d3901cce672fd4ffcf3ae35))
+* **charts:** the min scale label sits at the bottom of the plot ([718798e](https://github.com/ocasazza/panel-kit/commit/718798e4a2ea476620599122712fe5c43d32e483))
+* **data-table:** the quick filter honours --hit-min ([543433a](https://github.com/ocasazza/panel-kit/commit/543433a731b1afb46f8a08fedf4258cef46a0ba3))
+* read-only badges, header-fit table columns, tables keep a floor ([3fdcecb](https://github.com/ocasazza/panel-kit/commit/3fdcecb997cd819dd61d8b9b7b66f518d1089e10))
+* **workspace:** release the snapshot borrow before the synthetic resize ([a27a0b7](https://github.com/ocasazza/panel-kit/commit/a27a0b755075c8c976134e13496132e705f8dc3d))
+
+
+### Features
+
+* **export:** static SVG/HTML export of panel content ([2d18c57](https://github.com/ocasazza/panel-kit/commit/2d18c575d2e03a30300c004a67a1142d62fb3194))
+
 # [2.2.0](https://github.com/ocasazza/panel-kit/compare/v2.1.0...v2.2.0) (2026-12-07)
 
 
