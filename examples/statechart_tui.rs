@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use panel_kit_core::widgets::statechart::layout::{layout, Layout, Marks, Options, Outline};
 use panel_kit_core::widgets::statechart::machine::Player;
-use panel_kit_core::widgets::statechart::{sample, Statechart};
+use panel_kit_core::widgets::statechart::{lint, sample, Statechart};
 use panel_kit_tui::statechart::statechart;
 use panel_kit_tui::{ResolvedTuiTheme, TerminalCharset};
 use ratatui::backend::TestBackend;
@@ -111,6 +111,7 @@ impl Host {
             Outline::Manual(_) => "manual".to_owned(),
         };
         let muted = Style::default().fg(t.text_muted);
+        let found = lint::lint(&self.chart);
         let mut lines = vec![
             Line::from(vec![
                 Span::styled(
@@ -121,7 +122,11 @@ impl Host {
                     format!("{} ", sample::ALL[self.model].name),
                     Style::default().fg(t.primary),
                 ),
-                Span::styled(format!("· outline {outline}"), muted),
+                Span::styled(format!("· outline {outline} · "), muted),
+                Span::styled(
+                    found.summary(),
+                    Style::default().fg(if found.clean() { t.success } else { t.error }),
+                ),
             ]),
             Line::from(vec![
                 Span::styled(
@@ -232,11 +237,15 @@ fn main() -> std::io::Result<()> {
 }
 
 /// Play every sample's script offscreen; every step must be taken and leave
-/// each active leaf's name on screen.
+/// each active leaf's name on screen, and no sample may have a dead end.
 fn check_offscreen() -> Result<(), String> {
     let mut failures = Vec::new();
     for (model, s) in sample::ALL.iter().enumerate() {
         let mut host = Host::new(model);
+        let found = lint::lint(&host.chart);
+        if !found.clean() {
+            failures.push(format!("{}: {}", s.name, found.summary()));
+        }
         let rows = layout(
             &host.chart,
             &Outline::All.folds(&host.chart, &[]),

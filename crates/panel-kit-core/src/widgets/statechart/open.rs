@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
+use super::lint::{lint, Lint};
 use super::{qmodel, tlc, Statechart};
 
 /// Steps a TLC model's cover script runs to at most.
@@ -20,8 +21,11 @@ pub struct Opened {
     pub chart: Statechart,
     /// Events that walk the chart, for a player.
     pub script: Vec<String>,
-    /// How the TLC projection compares to the dumped graph.
+    /// How the TLC projection compares to the dumped graph, then what [`lint`]
+    /// found.
     pub note: Option<String>,
+    /// States with no way out, and the ends the model declares.
+    pub lint: Lint,
     /// Whether the chart reproduces every TLC step exactly.
     pub exact: bool,
 }
@@ -86,11 +90,14 @@ pub fn open(files: &[(String, String)]) -> Result<Opened, String> {
                 p.leaves(&graph, *s).join(", ")
             ));
         }
+        let found = lint(&p.chart);
+        note.push_str(&format!("\n{}.", found.summary()));
         return Ok(Opened {
             name: title.to_owned(),
             chart: p.chart,
             script,
             note: Some(note),
+            lint: found,
             exact: check.exact(),
         });
     }
@@ -100,11 +107,13 @@ pub fn open(files: &[(String, String)]) -> Result<Opened, String> {
             .into_iter()
             .next()
             .ok_or_else(|| format!("{name}: no statechart"))?;
+        let found = lint(&chart);
         return Ok(Opened {
             name: chart.name.clone(),
+            note: Some(found.summary()),
+            lint: found,
             chart,
             script: Vec::new(),
-            note: None,
             exact: true,
         });
     }
@@ -114,11 +123,13 @@ pub fn open(files: &[(String, String)]) -> Result<Opened, String> {
                 Json::Scripted { chart, script } => (chart, script),
                 Json::Bare(chart) => (chart, Vec::new()),
             };
+        let found = lint(&chart);
         return Ok(Opened {
             name: chart.name.clone(),
+            note: Some(found.summary()),
+            lint: found,
             chart,
             script,
-            note: None,
             exact: true,
         });
     }

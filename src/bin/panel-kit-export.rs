@@ -1,5 +1,6 @@
 //! Paint one panel to a static SVG or HTML file: a statechart from model
-//! files, or any spec-authored `ContentSpec` with inline values.
+//! files, or any spec-authored `ContentSpec` with inline values. `lint`
+//! checks a statechart's model files without painting.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -13,6 +14,7 @@ use panel_kit_core::widgets::ContentSpec;
 const USAGE: &str = "usage:
   panel-kit-export statechart FILE... [OPTIONS]  TLC .dot dump (+ its .tla), .qmodel or Statechart .json
   panel-kit-export content SPEC.json [OPTIONS]   one ContentSpec with inline values
+  panel-kit-export lint FILE...                  same files: print the check, exit 1 on a state with no way out
 
 options:
   -o, --out PATH       output file (default: stdout)
@@ -98,7 +100,38 @@ fn read(path: &str) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
 }
 
+/// The check of the model `files` hold, and whether every state has a way out.
+fn check(files: &[(String, String)]) -> Result<(String, bool), String> {
+    let opened = open(files)?;
+    let report = format!(
+        "{}\n{}",
+        opened.name,
+        opened.note.as_deref().unwrap_or_default()
+    );
+    Ok((report, opened.lint.clean()))
+}
+
+fn model_files(inputs: &[String]) -> Result<Vec<(String, String)>, String> {
+    if inputs.is_empty() {
+        return Err("statechart needs model files".to_owned());
+    }
+    inputs.iter().map(|p| Ok((p.clone(), read(p)?))).collect()
+}
+
+fn lint(inputs: &[String]) -> Result<(), String> {
+    let (report, clean) = check(&model_files(inputs)?)?;
+    println!("{report}");
+    if clean {
+        Ok(())
+    } else {
+        Err("a state has no way out".to_owned())
+    }
+}
+
 fn run(args: Args) -> Result<(), String> {
+    if args.command == "lint" {
+        return lint(&args.inputs);
+    }
     let format = match (
         args.format,
         args.out
@@ -111,15 +144,7 @@ fn run(args: Args) -> Result<(), String> {
     };
     let document = match args.command.as_str() {
         "statechart" => {
-            if args.inputs.is_empty() {
-                return Err("statechart needs model files".to_owned());
-            }
-            let files = args
-                .inputs
-                .iter()
-                .map(|p| Ok((p.clone(), read(p)?)))
-                .collect::<Result<Vec<_>, String>>()?;
-            let opened = open(&files)?;
+            let opened = open(&model_files(&args.inputs)?)?;
             let title = args.title.unwrap_or(opened.name);
             Export {
                 title: &title,
@@ -168,5 +193,51 @@ fn main() -> ExitCode {
             eprintln!("panel-kit-export: {error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check;
+
+    const DOT: &str =
+        include_str!("../../crates/panel-kit-core/src/widgets/statechart/models/gate.dot");
+    const TLA: &str =
+        include_str!("../../crates/panel-kit-core/src/widgets/statechart/models/gate.tla");
+
+    fn gate(dot: &str) -> Vec<(String, String)> {
+        vec![
+            ("Gate.dot".to_owned(), dot.to_owned()),
+            ("Gate.tla".to_owned(), TLA.to_owned()),
+        ]
+    }
+
+    #[test]
+    fn a_model_whose_states_all_have_a_way_out_is_clean() {
+        let (report, clean) = check(&gate(DOT)).unwrap();
+        assert!(clean, "{report}");
+        assert!(report.starts_with("Gate\n"), "{report}");
+        assert!(report.contains("7 of 7 TLC steps reproduced"), "{report}");
+        assert!(
+            report.ends_with("every state has a way out; ends here by design: done."),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn a_model_with_a_state_that_has_no_way_out_is_not_clean() {
+        let dot: String = DOT
+            .lines()
+            .filter(|l| !l.contains("-8085391085174266444 -> -8085391085174266444"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let (report, clean) = check(&gate(&dot)).unwrap();
+        assert!(!clean, "{report}");
+        assert!(report.contains("dead ends (no way out): done"), "{report}");
+    }
+
+    #[test]
+    fn an_unreadable_model_is_an_error_not_a_verdict() {
+        assert!(check(&[("x.txt".to_owned(), String::new())]).is_err());
     }
 }

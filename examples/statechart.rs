@@ -35,9 +35,11 @@ use dioxus::events::{Key, KeyboardEvent, PointerEvent as DioxusPointerEvent};
 use dioxus::prelude::*;
 use panel_kit::widgets::{Button, Slider, StatechartView};
 use panel_kit::{canary as web_canary, spec_workspace, CSS};
-use panel_kit_core::widgets::statechart::layout::{layout, Layout, Marks, Options, Outline, Row};
+use panel_kit_core::widgets::statechart::layout::{
+    layout, Layout, Marks, Options, Outline, Row, RowKind,
+};
 use panel_kit_core::widgets::statechart::machine::{Dispatch, Player, Step};
-use panel_kit_core::widgets::statechart::{open as statechart_open, sample, Statechart};
+use panel_kit_core::widgets::statechart::{key, lint, open as statechart_open, sample, Statechart};
 use panel_kit_core::widgets::ContentSpec;
 
 const SPEC_JSON: &str = include_str!(env!("PANEL_KIT_STATECHART_SPEC"));
@@ -96,12 +98,15 @@ struct Model {
 fn samples() -> Vec<Model> {
     sample::ALL
         .iter()
-        .map(|s| Model {
-            name: s.name.to_owned(),
-            chart: Rc::new((s.chart)()),
-            script: s.script.iter().map(|l| (*l).to_owned()).collect(),
-            note: None,
-            exact: true,
+        .map(|s| {
+            let chart = (s.chart)();
+            Model {
+                name: s.name.to_owned(),
+                note: Some(lint::lint(&chart).summary()),
+                chart: Rc::new(chart),
+                script: s.script.iter().map(|l| (*l).to_owned()).collect(),
+                exact: true,
+            }
         })
         .collect()
 }
@@ -419,7 +424,40 @@ fn trace_panel(host: Host) -> Element {
     }
 }
 
-fn inspect_panel(row: Option<&Row>, note: Option<&str>) -> Element {
+/// A state row's ways out, own and inherited, for the Inspect panel.
+fn ways_out(chart: &Statechart, row_key: &str) -> String {
+    let Some(name) = chart
+        .states
+        .iter()
+        .map(|s| s.name.as_str())
+        .find(|n| key::state(n) == row_key)
+    else {
+        return String::new();
+    };
+    let out = lint::exits(chart, name);
+    if out.is_empty() {
+        let terminal = chart.state(name).is_some_and(|s| s.terminal);
+        return if terminal {
+            "no way out: ends here by design".to_owned()
+        } else {
+            "no way out: dead end".to_owned()
+        };
+    }
+    let lines: Vec<String> = out
+        .iter()
+        .map(|e| {
+            let via = if e.on == name {
+                String::new()
+            } else {
+                format!("  (on {})", e.on)
+            };
+            format!("{} → {}{via}", e.trig, e.to.join(" | "))
+        })
+        .collect();
+    format!("ways out:\n{}", lines.join("\n"))
+}
+
+fn inspect_panel(row: Option<&Row>, ways_out: Option<&str>, note: Option<&str>) -> Element {
     rsx! {
         div { class: "sc-inspect",
             match row {
@@ -428,6 +466,9 @@ fn inspect_panel(row: Option<&Row>, note: Option<&str>) -> Element {
                     pre { "{row.label}{row.action}" }
                     if let Some(tip) = row.tip.as_ref() {
                         pre { class: "sc-muted", "{tip}" }
+                    }
+                    if let Some(out) = ways_out {
+                        pre { "{out}" }
                     }
                 },
                 None => rsx! {
@@ -570,7 +611,11 @@ fn App() -> Element {
             "statechart.run" => run_panel(host, bind_chart.clone()),
             "statechart.trace" => trace_panel(host),
             "statechart.inspect" => {
-                inspect_panel(inspected.map(|i| &lay.rows[i]), shown.note.as_deref())
+                let row = inspected.map(|i| &lay.rows[i]);
+                let out = row
+                    .filter(|r| r.kind == RowKind::State)
+                    .map(|r| ways_out(&bind_chart, &r.key));
+                inspect_panel(row, out.as_deref(), shown.note.as_deref())
             }
             other => rsx! { span { class: "sc-muted", "unbound: {other}" } },
         }
