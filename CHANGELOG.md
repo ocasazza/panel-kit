@@ -1,3 +1,16 @@
+# [2.4.0](https://github.com/ocasazza/panel-kit/compare/v2.3.0...v2.4.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **bevy:** the quick filter has the web's --hit-min floor ([614e547](https://github.com/ocasazza/panel-kit/commit/614e54752ce7b69aec6287c47941b1043ca00dd2))
+* **data-table:** the quick filter honours --hit-min ([802a19b](https://github.com/ocasazza/panel-kit/commit/802a19b95629543120845cdf7694d4c18344edf3)), closes [#51](https://github.com/ocasazza/panel-kit/issues/51)
+
+
+### Features
+
+* **statechart:** lint states with no way out ([5f4e30f](https://github.com/ocasazza/panel-kit/commit/5f4e30f72d987279a7d289ee8ab8c81641b49c3f))
+
 # [2.3.0](https://github.com/ocasazza/panel-kit/compare/v2.2.0...v2.3.0) (2026-12-10)
 
 
