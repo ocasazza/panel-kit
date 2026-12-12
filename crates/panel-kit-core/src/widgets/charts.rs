@@ -275,4 +275,42 @@ mod tests {
         assert_eq!(flame.depth, 0);
         assert_eq!(box_item.color, Some((1, 2, 3)));
     }
+
+    /// A span whose value is negative or non-finite weighs nothing: its band
+    /// is zero-width and it consumes no extent.
+    #[test]
+    fn flame_bands_weight_nothing_on_negative_and_nonfinite() {
+        let spans = [
+            FlameSpanModel {
+                label: "root".into(),
+                depth: 0,
+                value: 100.0,
+                color: None,
+            },
+            FlameSpanModel {
+                label: "negative".into(),
+                depth: 1,
+                value: -5.0,
+                color: None,
+            },
+            FlameSpanModel {
+                label: "nonfinite".into(),
+                depth: 1,
+                value: f64::NAN,
+                color: None,
+            },
+            FlameSpanModel {
+                label: "real".into(),
+                depth: 1,
+                value: 1.0,
+                color: None,
+            },
+        ];
+
+        let bands = flame_bands(&spans, 100.0);
+        assert_eq!(bands[0], FlameBand { x0: 0.0, x1: 100.0 });
+        assert_eq!(bands[1], FlameBand { x0: 0.0, x1: 0.0 });
+        assert_eq!(bands[2], FlameBand { x0: 0.0, x1: 0.0 });
+        assert_eq!(bands[3], FlameBand { x0: 0.0, x1: 100.0 });
+    }
 }

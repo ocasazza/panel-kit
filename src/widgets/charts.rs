@@ -2,7 +2,9 @@
 
 use dioxus::prelude::*;
 use panel_kit_core::badge::Rgb;
-use panel_kit_core::widgets::charts::{BoxItemView, FlameSpanModel, GaugeModel, SeriesView};
+use panel_kit_core::widgets::charts::{
+    BoxItemView, FlameSpanModel, GaugeModel, SeriesView, flame_bands,
+};
 
 /// Categorical series colours, in the same order the terminal chart painters
 /// cycle through (`text, primary, secondary, tertiary, info, error`), expressed as
@@ -192,30 +194,21 @@ pub fn gauges(items: &[GaugeModel]) -> Element {
 
 /// Paint borrowed flamegraph spans as a semantic tree of stack frames.
 ///
-/// Each frame's bar width is its value as a share of the summed root values.
+/// Bar widths come from core's `flame_bands` icicle layout across a row
+/// spanning 100%, printed as the `--flame-w` CSS variable.
 pub fn flamegraph(spans: &[FlameSpanModel]) -> Element {
-    let total: f64 = spans
-        .iter()
-        .filter(|span| span.depth == 0)
-        .map(|span| span.value)
-        .sum();
-    let frame_style = |span: &FlameSpanModel| {
-        let share = if total > 0.0 {
-            (span.value / total).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+    let frame_style = |span: &FlameSpanModel, width: f64| {
         format!(
             "{}--flame-depth:{};--flame-w:{:.1}%;",
             rgb_style(span.color),
             span.depth,
-            share * 100.0
+            width
         )
     };
     rsx! {
         section { class: "pk-widget pk-flamegraph", role: "tree", aria_label: "flamegraph",
-            for span in spans.iter() {
-                div { class: "pk-flame-frame", role: "treeitem", "data-depth": "{span.depth}", aria_label: "root depth {span.depth} value {span.value}", style: "{frame_style(span)}",
+            for (span, band) in spans.iter().zip(flame_bands(spans, 100.0)) {
+                div { class: "pk-flame-frame", role: "treeitem", "data-depth": "{span.depth}", aria_label: "root depth {span.depth} value {span.value}", style: "{frame_style(span, band.x1 - band.x0)}",
                     span { class: "pk-flame-label", "{span.label}" }
                     span { class: "pk-flame-value", "{span.value}" }
                 }

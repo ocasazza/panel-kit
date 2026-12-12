@@ -2,10 +2,10 @@
 //!
 //! One row per preorder span, as the `.pk-flamegraph` CSS lays them out: a
 //! column with a 1px gap at `.68rem`, each frame indented by `depth * 1.25ch`
-//! and ending at its share of the summed root values.
+//! and ending at the extent core's `flame_bands` icicle layout gives it.
 
 use bevy::prelude::*;
-use panel_kit_core::widgets::charts::FlameSpanModel;
+use panel_kit_core::widgets::charts::{FlameSpanModel, flame_bands};
 
 use super::TextStyle;
 use crate::theme::BevyTheme;
@@ -42,15 +42,10 @@ fn mix_srgb(accent: Color, base: Color, amount: f32) -> Color {
     )
 }
 
-/// A frame's share of the summed root values as the web prints it
-/// (`--flame-w:{:.1}%`): clamped to `0..=1`, rounded to one decimal percent.
-fn share_percent(value: f64, total: f64) -> f32 {
-    let share = if total > 0.0 {
-        (value / total).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    ((share * 1000.0).round() / 10.0) as f32
+/// A band's width as the web prints `--flame-w`: rounded to one decimal
+/// percent.
+fn band_percent(width: f64) -> f32 {
+    ((width * 10.0).round() / 10.0) as f32
 }
 
 /// Spawn the flamegraph for preorder `spans`; empty input spawns nothing.
@@ -59,11 +54,7 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, spans: &[Flam
         return;
     }
 
-    let total: f64 = spans
-        .iter()
-        .filter(|span| span.depth == 0)
-        .map(|span| span.value)
-        .sum();
+    let bands = flame_bands(spans, 100.0);
     let label_style = TextStyle::rem(theme, 0.68);
     let value_style = label_style.color(theme.text_muted);
     let ch = label_style.size * crate::fonts::ch_em();
@@ -82,7 +73,7 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, spans: &[Flam
             },
         ))
         .with_children(|chart| {
-            for span in spans {
+            for (span, band) in spans.iter().zip(bands.iter()) {
                 let accent = span
                     .color
                     .map(|(r, g, b)| Color::srgb_u8(r, g, b))
@@ -91,7 +82,7 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, theme: &BevyTheme, spans: &[Flam
                 // the frame, as `width: share - depth * 1.25ch` does in CSS.
                 chart
                     .spawn(Node {
-                        width: Val::Percent(share_percent(span.value, total)),
+                        width: Val::Percent(band_percent(band.x1 - band.x0)),
                         flex_direction: FlexDirection::Row,
                         ..default()
                     })
@@ -216,9 +207,10 @@ mod tests {
         assert!(lines(app.world_mut()).is_empty());
     }
 
-    /// Share is value over summed roots, rounded to one decimal percent.
+    /// A band's width is its icicle share of the full extent, rounded to one
+    /// decimal percent.
     #[test]
-    fn width_is_root_share_rounded_to_a_tenth() {
+    fn width_is_band_share_rounded_to_a_tenth() {
         let mut app = app_for(
             BevyTheme::default(),
             vec![span("a", 0, 3.0), span("b", 1, 1.0), span("c", 0, 4.0)],
@@ -230,15 +222,23 @@ mod tests {
             .collect();
         assert_eq!(
             widths,
-            [Val::Percent(42.9), Val::Percent(14.3), Val::Percent(57.1)]
+            [Val::Percent(42.9), Val::Percent(42.9), Val::Percent(57.1)]
         );
     }
 
+    /// Zero, negative and non-finite values weigh nothing: zero-width bands.
     #[test]
-    fn zero_total_and_overshare_clamp() {
-        assert_eq!(share_percent(1.0, 0.0), 0.0);
-        assert_eq!(share_percent(5.0, 2.0), 100.0);
-        assert_eq!(share_percent(-1.0, 2.0), 0.0);
+    fn zero_negative_and_nonfinite_weigh_nothing() {
+        let bands = flame_bands(
+            &[
+                span("zero", 0, 0.0),
+                span("negative", 0, -1.0),
+                span("nonfinite", 0, f64::NAN),
+            ],
+            100.0,
+        );
+        assert!(bands.iter().all(|band| band.x0 == 0.0 && band.x1 == 0.0));
+        assert_eq!(band_percent(bands[1].x1 - bands[1].x0), 0.0);
     }
 
     /// Indent, min width, padding, gap and text size follow the theme rem.
