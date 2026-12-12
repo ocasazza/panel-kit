@@ -516,7 +516,7 @@ fn bound_flamegraph(id: &str) -> Vec<FlameSpanModel> {
         FlameSpanModel {
             label: "root".into(),
             depth: 0,
-            value: 100.0,
+            value: 55.0,
             color: Some((94, 243, 140)),
         },
         FlameSpanModel {

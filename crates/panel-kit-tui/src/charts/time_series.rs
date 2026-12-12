@@ -1,4 +1,4 @@
-use panel_kit_core::widgets::charts::SeriesView;
+use panel_kit_core::widgets::charts::{zero_based_span, SeriesView};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::symbols;
@@ -52,17 +52,12 @@ fn time_bounds(series: &[SeriesView<'_>]) -> TimeBounds {
             y_max = y_max.max(*y);
         }
     }
-    if x_min > x_max {
-        (x_min, x_max) = (0.0, 1.0);
-    }
-    if (x_max - x_min) < 1.0 {
-        x_max = x_min + 1.0;
-    }
+    let (x_min, x_max, y_top) = zero_based_span(x_min, x_max, y_max);
 
     TimeBounds {
         x_min,
         x_max,
-        y_top: (y_max * 1.15).max(1.0),
+        y_top,
     }
 }
 
