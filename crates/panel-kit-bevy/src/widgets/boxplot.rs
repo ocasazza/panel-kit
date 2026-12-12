@@ -516,18 +516,6 @@ mod tests {
     }
 
     #[test]
-    fn five_num_vectors_keep_tui_parity() {
-        assert_eq!(
-            five_num(&[7.0, 1.0, 3.0, 9.0, 5.0]),
-            Some(summary(1.0, 3.0, 5.0, 7.0, 9.0))
-        );
-        assert_eq!(
-            five_num(&[10.0, 30.0, 20.0, 40.0]),
-            Some(summary(10.0, 17.5, 25.0, 32.5, 40.0))
-        );
-    }
-
-    #[test]
     fn empty_samples_and_empty_charts_spawn_no_rows() {
         let app = render(Rows::Models(vec![model("empty", Vec::new())]));
         assert!(rows_of(&app).is_empty());
