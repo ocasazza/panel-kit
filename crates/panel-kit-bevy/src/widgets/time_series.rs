@@ -9,7 +9,7 @@
 //! `non-scaling-stroke` gives, and repaints it whenever that size changes.
 
 use bevy::prelude::*;
-use panel_kit_core::widgets::charts::SeriesView;
+use panel_kit_core::widgets::charts::{data_bounds_span, SeriesView};
 
 use super::{raster, series_tints, styled_text, TextStyle};
 use crate::theme::BevyTheme;
@@ -38,37 +38,12 @@ struct PolylineLayer;
 
 /// Shared x span across every point, widened by one unit when flat.
 fn x_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    span(
-        series
-            .iter()
-            .flat_map(|item| item.points.iter().map(|point| point.0)),
-    )
+    data_bounds_span(series.iter().flat_map(|item| item.points.iter().map(|point| point.0)))
 }
 
 /// Shared y span across every point, widened by one unit when flat.
 fn y_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    span(
-        series
-            .iter()
-            .flat_map(|item| item.points.iter().map(|point| point.1)),
-    )
-}
-
-fn span(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for value in values {
-        lo = lo.min(value);
-        hi = hi.max(value);
-    }
-    if lo > hi {
-        return None;
-    }
-    if (hi - lo).abs() < f64::EPSILON {
-        hi = lo + 1.0;
-    }
-
-    Some((lo, hi))
+    data_bounds_span(series.iter().flat_map(|item| item.points.iter().map(|point| point.1)))
 }
 
 /// Format an axis value without a trailing `.00`.

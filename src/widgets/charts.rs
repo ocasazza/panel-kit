@@ -3,7 +3,8 @@
 use dioxus::prelude::*;
 use panel_kit_core::badge::Rgb;
 use panel_kit_core::widgets::charts::{
-    BoxItemView, FlameSpanModel, GaugeModel, SeriesView, flame_bands,
+    BoxItemView, FiveNum, FlameSpanModel, GaugeModel, SeriesView,
+    box_track_fractions, data_bounds_span, flame_bands,
 };
 
 /// Categorical series colours, in the same order the terminal chart painters
@@ -58,46 +59,6 @@ fn unit_text(value: f64, unit: &str) -> String {
     }
 }
 
-/// Shared y span across every point, widened when the data is flat.
-fn y_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for item in series {
-        for (_, y) in item.points {
-            lo = lo.min(*y);
-            hi = hi.max(*y);
-        }
-    }
-    if lo > hi {
-        return None;
-    }
-    if (hi - lo).abs() < f64::EPSILON {
-        hi = lo + 1.0;
-    }
-
-    Some((lo, hi))
-}
-
-/// Shared x span across every point, widening a flat axis like the y span.
-fn x_span(series: &[SeriesView<'_>]) -> Option<(f64, f64)> {
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for item in series {
-        for (x, _) in item.points {
-            lo = lo.min(*x);
-            hi = hi.max(*x);
-        }
-    }
-    if lo > hi {
-        return None;
-    }
-    if (hi - lo).abs() < f64::EPSILON {
-        hi = lo + 1.0;
-    }
-
-    Some((lo, hi))
-}
-
 /// Project one point into the chart's coordinate space (y grows downward).
 fn project(x: f64, y: f64, xs: (f64, f64), ys: (f64, f64)) -> (f64, f64) {
     let px = (x - xs.0) / (xs.1 - xs.0) * PLOT_W;
@@ -124,7 +85,17 @@ fn polyline_points(item: &SeriesView<'_>, xs: (f64, f64), ys: (f64, f64)) -> Str
 /// terminal chart's shared bounds.
 pub fn time_series(series: &[SeriesView<'_>], unit: &str) -> Element {
     let label = format!("time series chart: {} series, unit {unit}", series.len());
-    let bounds = x_span(series).zip(y_span(series));
+    let x_span = data_bounds_span(
+        series
+            .iter()
+            .flat_map(|item| item.points.iter().map(|point| point.0)),
+    );
+    let y_span = data_bounds_span(
+        series
+            .iter()
+            .flat_map(|item| item.points.iter().map(|point| point.1)),
+    );
+    let bounds = x_span.zip(y_span);
 
     rsx! {
         figure { class: "pk-widget pk-chart pk-time-series",
@@ -247,34 +218,16 @@ impl BoxRow {
     }
 }
 
-/// Shared value span across every box, widened when the data is flat.
-fn box_span(items: &[BoxItemView<'_>]) -> Option<(f64, f64)> {
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for item in items {
-        lo = lo.min(item.summary.min);
-        hi = hi.max(item.summary.max);
-    }
-    if lo > hi {
-        return None;
-    }
-    if (hi - lo).abs() < f64::EPSILON {
-        hi = lo + 1.0;
-    }
-
-    Some((lo, hi))
-}
-
 /// Place one five-number summary on the shared span, in track percentages.
-fn box_row(summary: &panel_kit_core::widgets::charts::FiveNum, span: (f64, f64)) -> BoxRow {
-    let place = |value: f64| ((value - span.0) / (span.1 - span.0) * 100.0).clamp(0.0, 100.0);
+fn box_row(summary: &FiveNum, span: (f64, f64)) -> BoxRow {
+    let (min, q1, median, q3, max) = box_track_fractions(summary, span.0, span.1);
 
     BoxRow {
-        min: place(summary.min),
-        q1: place(summary.q1),
-        median: place(summary.median),
-        q3: place(summary.q3),
-        max: place(summary.max),
+        min: min * 100.0,
+        q1: q1 * 100.0,
+        median: median * 100.0,
+        q3: q3 * 100.0,
+        max: max * 100.0,
     }
 }
 
@@ -282,10 +235,15 @@ fn box_row(summary: &panel_kit_core::widgets::charts::FiveNum, span: (f64, f64))
 /// per distribution, without sorting or cloning raw samples.
 pub fn boxplot(items: &[BoxItemView<'_>]) -> Element {
     let label = format!("boxplot chart: {} distributions", items.len());
+    let span = data_bounds_span(
+        items
+            .iter()
+            .flat_map(|item| [item.summary.min, item.summary.max]),
+    );
     let rows: Vec<BoxPaint> = items
         .iter()
         .enumerate()
-        .map(|(index, item)| BoxPaint::new(item, index, box_span(items)))
+        .map(|(index, item)| BoxPaint::new(item, index, span))
         .collect();
 
     rsx! {

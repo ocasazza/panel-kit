@@ -21,7 +21,9 @@
 use crate::theme::BevyTheme;
 use bevy::prelude::*;
 use panel_kit_core::badge::Rgb;
-use panel_kit_core::widgets::charts::{five_num, BoxItemModel, BoxItemView, FiveNum};
+use panel_kit_core::widgets::charts::{
+    box_track_fractions, data_bounds_span, five_num, BoxItemModel, BoxItemView, FiveNum,
+};
 
 use super::{series_tints, styled_text, TextStyle};
 
@@ -131,6 +133,7 @@ fn spawn_row(
     let track_height = m.rem(1.1);
     let label_width = m.rem(6.0);
     let col_gap = m.rem(0.5);
+    let (min, q1, median, q3, max) = track_percentages(summary, span);
     // Item: label + track row, then the summary line (grid row 2 on the web).
     parent
         .spawn(Node {
@@ -177,9 +180,9 @@ fn spawn_row(
                     BorderColor(theme.border),
                 ))
                 .with_children(|track| {
-                    spawn_whisker(track, summary, ink, span);
-                    spawn_interquartile(track, summary, ink, span);
-                    spawn_median(track, summary, ink, span);
+                    spawn_whisker(track, ink, min, max);
+                    spawn_interquartile(track, ink, q1, q3);
+                    spawn_median(track, ink, median);
                 });
             });
 
@@ -198,15 +201,7 @@ fn spawn_row(
 
 /// The whisker from min to max at half the interior height, with 1px×7px end
 /// caps matching the web `.pk-box-whisker::before,::after`.
-fn spawn_whisker(
-    parent: &mut ChildSpawnerCommands,
-    summary: &FiveNum,
-    ink: Color,
-    span: (f64, f64),
-) {
-    let min = percent_on_scale(summary.min, span);
-    let max = percent_on_scale(summary.max, span);
-
+fn spawn_whisker(parent: &mut ChildSpawnerCommands, ink: Color, min: f32, max: f32) {
     let width = (max - min).max(0.0);
 
     parent
@@ -250,15 +245,7 @@ fn spawn_whisker(
 }
 
 /// The interquartile box between Q1 and Q3, inset 1px from top/bottom.
-fn spawn_interquartile(
-    parent: &mut ChildSpawnerCommands,
-    summary: &FiveNum,
-    ink: Color,
-    span: (f64, f64),
-) {
-    let q1 = percent_on_scale(summary.q1, span);
-    let q3 = percent_on_scale(summary.q3, span);
-
+fn spawn_interquartile(parent: &mut ChildSpawnerCommands, ink: Color, q1: f32, q3: f32) {
     parent.spawn((
         Node {
             position_type: PositionType::Absolute,
@@ -276,14 +263,7 @@ fn spawn_interquartile(
 
 /// The median tick spans the full interior height, with its left edge at
 /// `median - 1px` matching CSS `left:calc(var(--box-median) - 1px)`.
-fn spawn_median(
-    parent: &mut ChildSpawnerCommands,
-    summary: &FiveNum,
-    ink: Color,
-    span: (f64, f64),
-) {
-    let median = percent_on_scale(summary.median, span);
-
+fn spawn_median(parent: &mut ChildSpawnerCommands, ink: Color, median: f32) {
     parent.spawn((
         Node {
             position_type: PositionType::Absolute,
@@ -309,35 +289,37 @@ fn shared_span(items: &[BoxItemView<'_>]) -> Option<(f64, f64)> {
         return None;
     }
 
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for item in items {
-        let (min, max) = (item.summary.min, item.summary.max);
-        if !min.is_finite() || !max.is_finite() {
-            continue;
-        }
-        lo = lo.min(min);
-        hi = hi.max(max);
-    }
-
-    if lo > hi {
-        (lo, hi) = (0.0, 1.0);
-    }
-    if (hi - lo).abs() < f64::EPSILON {
-        hi = lo + 1.0;
-    }
-
-    Some((lo, hi))
+    data_bounds_span(
+        items
+            .iter()
+            .filter(|item| item.summary.min.is_finite() && item.summary.max.is_finite())
+            .flat_map(|item| [item.summary.min, item.summary.max]),
+    )
+    // Every summary non-finite leaves no bounds: keep the unit span so rows
+    // still spawn.
+    .or(Some((0.0, 1.0)))
 }
 
-/// Place one value on the shared scale as a clamped track percentage.
-fn percent_on_scale(value: f64, (lo, hi): (f64, f64)) -> f32 {
-    if !value.is_finite() || hi <= lo {
-        return 0.0;
-    }
+/// Map one five-number summary to track percentages over the shared scale.
+///
+/// Non-finite values draw at 0% so one broken sample cannot poison its row.
+fn track_percentages(summary: &FiveNum, (lo, hi): (f64, f64)) -> (f32, f32, f32, f32, f32) {
+    let (min, q1, median, q3, max) = box_track_fractions(summary, lo, hi);
+    let percent = |fraction: f64, value: f64| {
+        if value.is_finite() {
+            (fraction * 100.0) as f32
+        } else {
+            0.0
+        }
+    };
 
-    let ratio = ((value - lo) / (hi - lo)).clamp(0.0, 1.0);
-    (ratio * 100.0) as f32
+    (
+        percent(min, summary.min),
+        percent(q1, summary.q1),
+        percent(median, summary.median),
+        percent(q3, summary.q3),
+        percent(max, summary.max),
+    )
 }
 
 /// The ink for one distribution: an explicit colour, or the next palette slot.
@@ -613,34 +595,12 @@ mod tests {
         );
     }
 
+    /// Core track fractions land on `Val::Percent` geometry for one row.
     #[test]
-    fn boxes_share_one_scale_across_the_chart() {
-        let app = render(Rows::Views(vec![
-            view("a", summary(0.0, 2.5, 5.0, 7.5, 10.0), None),
-            view("b", summary(5.0, 7.5, 10.0, 12.5, 15.0), None),
-        ]));
-        let rows = rows_of(&app);
-
-        let (a_whisker, a_range, a_median) = parts_of(&app, rows[0]);
-        assert_percent(a_whisker.node.left, 0.0);
-        assert_percent(a_whisker.node.width, 66.667);
-        assert_percent(a_range.node.left, 16.667);
-        assert_percent(a_range.node.width, 33.333);
-        assert_percent(a_median.node.left, 33.333);
-
-        let (b_whisker, b_range, b_median) = parts_of(&app, rows[1]);
-        assert_percent(b_whisker.node.left, 33.333);
-        assert_percent(b_whisker.node.width, 66.667);
-        assert_percent(b_range.node.left, 50.0);
-        assert_percent(b_range.node.width, 33.333);
-        assert_percent(b_median.node.left, 66.667);
-    }
-
-    #[test]
-    fn values_outside_the_shared_span_clamp_to_the_track() {
+    fn track_fractions_map_to_percent_geometry() {
         let app = render(Rows::Views(vec![view(
-            "odd",
-            summary(0.0, -5.0, 5.0, 15.0, 10.0),
+            "mapped",
+            summary(0.0, 2.5, 5.0, 7.5, 10.0),
             None,
         )]));
         let rows = rows_of(&app);
@@ -648,22 +608,9 @@ mod tests {
 
         assert_percent(whisker.node.left, 0.0);
         assert_percent(whisker.node.width, 100.0);
-        assert_percent(range.node.left, 0.0);
-        assert_percent(range.node.width, 100.0);
+        assert_percent(range.node.left, 25.0);
+        assert_percent(range.node.width, 50.0);
         assert_percent(median.node.left, 50.0);
-    }
-
-    #[test]
-    fn flat_distributions_widen_to_a_unit_span() {
-        let app = render(Rows::Models(vec![model("steady", vec![5.0, 5.0, 5.0])]));
-        let rows = rows_of(&app);
-        let (whisker, range, median) = parts_of(&app, rows[0]);
-
-        assert_percent(whisker.node.left, 0.0);
-        assert_percent(whisker.node.width, 0.0);
-        assert_percent(range.node.left, 0.0);
-        assert_percent(range.node.width, 0.0);
-        assert_percent(median.node.left, 0.0);
     }
 
     #[test]

@@ -50,12 +50,14 @@ pub(super) fn draw_item(
 }
 
 fn summary_rows(scale: BoxScale, summary: FiveNum) -> SummaryRows {
+    let (min, q1, median, q3, max) = scale.fractions(&summary);
+
     SummaryRows {
-        min: scale.row_of(summary.min),
-        q1: scale.row_of(summary.q1),
-        median: scale.row_of(summary.median),
-        q3: scale.row_of(summary.q3),
-        max: scale.row_of(summary.max),
+        min: scale.row_of(min),
+        q1: scale.row_of(q1),
+        median: scale.row_of(median),
+        q3: scale.row_of(q3),
+        max: scale.row_of(max),
     }
 }
 
