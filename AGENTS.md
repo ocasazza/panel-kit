@@ -21,6 +21,9 @@ Concretely:
 - Avoid adding renderer-specific event or state types when a core abstraction
   can represent the concept. Platform events should be translated at backend
   boundaries into core input types.
+- The layering is codified in `ARCHITECTURE.md` and enforced structurally by
+  `cargo test -p layering-check`; register new backends and their platform
+  tokens there.
 
 ## Bug Processing
 
