@@ -58,7 +58,7 @@ impl Toasts {
 
 /// Wait `ms` milliseconds; never resolves off the web, so a tick loop idles
 /// there instead of spinning.
-async fn hold(ms: i32) {
+async fn sleep(ms: i32) {
     #[cfg(target_arch = "wasm32")]
     dom::sleep(ms).await;
     #[cfg(not(target_arch = "wasm32"))]
@@ -81,7 +81,7 @@ fn mark(tone: Tone) -> &'static str {
 ///
 /// The region is a polite live region; an error toast is an `alert`, the
 /// other tones are `status`. While the pointer or focus is inside the stack
-/// the countdown holds.
+/// the timeouts hold; the "copied" label still clears.
 #[component]
 pub fn Toaster(
     /// The queue to paint.
@@ -94,7 +94,15 @@ pub fn Toaster(
     #[props(default)]
     anchored: bool,
 ) -> Element {
-    let mut paused = use_signal(|| false);
+    let mut hovered = use_signal(|| false);
+    let mut focused = use_signal(|| false);
+    // A removed toast can take its mouseleave or focusout with it.
+    use_effect(move || {
+        if toasts.state.read().is_empty() {
+            hovered.set(false);
+            focused.set(false);
+        }
+    });
     let ticking = use_memo(move || toasts.state.read().ticking());
     let _clock = use_resource(move || {
         let ticking = *ticking.read();
@@ -103,10 +111,7 @@ pub fn Toaster(
                 return;
             }
             loop {
-                hold(TICK_MS).await;
-                if *paused.peek() {
-                    continue;
-                }
+                sleep(TICK_MS).await;
                 toasts.dispatch(ToastEvent::Tick(1));
                 if !toasts.state.peek().ticking() {
                     break;
@@ -122,10 +127,22 @@ pub fn Toaster(
             role: "region",
             aria_label: "Notifications",
             aria_live: "polite",
-            onmouseenter: move |_| paused.set(true),
-            onmouseleave: move |_| paused.set(false),
-            onfocusin: move |_| paused.set(true),
-            onfocusout: move |_| paused.set(false),
+            onmouseenter: move |_| {
+                hovered.set(true);
+                toasts.dispatch(ToastEvent::Hold(true));
+            },
+            onmouseleave: move |_| {
+                hovered.set(false);
+                toasts.dispatch(ToastEvent::Hold(*focused.peek()));
+            },
+            onfocusin: move |_| {
+                focused.set(true);
+                toasts.dispatch(ToastEvent::Hold(true));
+            },
+            onfocusout: move |_| {
+                focused.set(false);
+                toasts.dispatch(ToastEvent::Hold(*hovered.peek()));
+            },
             for toast in list {
                 ToastCard { key: "{toast.id.0}", toast: toast.clone(), toasts, on_action }
             }

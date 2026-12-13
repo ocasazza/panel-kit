@@ -243,6 +243,7 @@ pub struct ToastState {
     next_id: u64,
     cap: usize,
     error_actions: Vec<ToastAction>,
+    held: bool,
 }
 
 impl Default for ToastState {
@@ -259,6 +260,7 @@ impl ToastState {
             next_id: 1,
             cap,
             error_actions: Vec::new(),
+            held: false,
         }
     }
 
@@ -267,6 +269,11 @@ impl ToastState {
     pub fn with_error_actions(mut self, actions: Vec<ToastAction>) -> Self {
         self.error_actions = actions;
         self
+    }
+
+    /// Whether timeouts are on hold (see [`ToastEvent::Hold`]).
+    pub fn held(&self) -> bool {
+        self.held
     }
 
     /// The toasts, oldest first.
@@ -301,6 +308,9 @@ pub enum ToastEvent {
     Dismiss(ToastId),
     /// Time passed: this many host ticks.
     Tick(u32),
+    /// Hold or release the timeouts, for example while the pointer or focus
+    /// is on a toast. The "copied" confirmation keeps counting down.
+    Hold(bool),
     /// A host button was pressed.
     Action {
         /// The toast the button sits on.
@@ -342,6 +352,10 @@ pub fn reduce(state: &mut ToastState, event: ToastEvent) -> ToastReduction {
         ToastEvent::Push(new) => push(state, new),
         ToastEvent::Dismiss(id) => dismiss(state, id),
         ToastEvent::Tick(ticks) => tick(state, ticks),
+        ToastEvent::Hold(held) => {
+            state.held = held;
+            ToastReduction::default()
+        }
         ToastEvent::Action { toast, action } => act(state, toast, &action),
         ToastEvent::Copied(id) => copied(state, id),
     }
@@ -370,6 +384,10 @@ fn push(state: &mut ToastState, mut new: NewToast) -> ToastReduction {
         };
     }
 
+    if state.toasts.is_empty() {
+        // Whatever was held is gone; a new toast starts released.
+        state.held = false;
+    }
     let id = ToastId(state.next_id);
     state.next_id += 1;
     state.toasts.push(Toast {
@@ -422,8 +440,9 @@ fn tick(state: &mut ToastState, ticks: u32) -> ToastReduction {
     if ticks == 0 {
         return out;
     }
+    let held = state.held;
     state.toasts.retain_mut(|toast| {
-        if let Some(left) = toast.left {
+        if let Some(left) = toast.left.filter(|_| !held) {
             if ticks >= left {
                 out.removed.push(toast.id);
                 return false;
@@ -812,6 +831,39 @@ mod tests {
         titles.sort();
         titles.dedup();
         assert_eq!(titles.len(), 3);
+    }
+
+    #[test]
+    fn a_held_queue_keeps_its_timeouts_but_still_clears_the_copied_label() {
+        let mut state = ToastState::default();
+        let id = push(&mut state, NewToast::new(Tone::Ok, "saved"));
+        let hold = reduce(&mut state, ToastEvent::Hold(true));
+        assert!(!hold.changed, "holding shows nothing new");
+        assert!(state.held());
+
+        assert!(!tick(&mut state, TICKS_OK * 3).changed);
+        assert_eq!(state.get(id).unwrap().ticks_left(), Some(TICKS_OK));
+
+        reduce(&mut state, ToastEvent::Copied(id));
+        assert!(!tick(&mut state, 1).changed);
+        assert!(tick(&mut state, 1).changed, "the confirmation clears while held");
+        assert!(!state.get(id).unwrap().copied());
+        assert_eq!(state.get(id).unwrap().ticks_left(), Some(TICKS_OK));
+
+        reduce(&mut state, ToastEvent::Hold(false));
+        let out = tick(&mut state, TICKS_OK);
+        assert_eq!(out.removed, vec![id], "released, the timeout runs");
+    }
+
+    #[test]
+    fn a_hold_does_not_outlive_the_queue_it_was_set_on() {
+        let mut state = ToastState::default();
+        let id = push(&mut state, NewToast::new(Tone::Ok, "saved"));
+        reduce(&mut state, ToastEvent::Hold(true));
+        reduce(&mut state, ToastEvent::Dismiss(id));
+        let next = push(&mut state, NewToast::new(Tone::Ok, "again"));
+        assert!(!state.held(), "a toast pushed into an empty queue starts released");
+        assert!(tick(&mut state, TICKS_OK).removed.contains(&next));
     }
 
     fn debug_action() -> ToastAction {
