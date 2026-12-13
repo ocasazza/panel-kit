@@ -242,6 +242,7 @@ pub struct ToastState {
     toasts: Vec<Toast>,
     next_id: u64,
     cap: usize,
+    error_actions: Vec<ToastAction>,
 }
 
 impl Default for ToastState {
@@ -257,7 +258,15 @@ impl ToastState {
             toasts: Vec::new(),
             next_id: 1,
             cap,
+            error_actions: Vec::new(),
         }
+    }
+
+    /// Host buttons the queue appends to every error toast pushed into it,
+    /// whoever raised it; an action id the toast already has is not added.
+    pub fn with_error_actions(mut self, actions: Vec<ToastAction>) -> Self {
+        self.error_actions = actions;
+        self
     }
 
     /// The toasts, oldest first.
@@ -338,7 +347,14 @@ pub fn reduce(state: &mut ToastState, event: ToastEvent) -> ToastReduction {
     }
 }
 
-fn push(state: &mut ToastState, new: NewToast) -> ToastReduction {
+fn push(state: &mut ToastState, mut new: NewToast) -> ToastReduction {
+    if new.tone == Tone::Err {
+        for action in &state.error_actions {
+            if !new.actions.iter().any(|own| own.id == action.id) {
+                new.actions.push(action.clone());
+            }
+        }
+    }
     let dismiss = new.dismiss.unwrap_or_else(|| new.tone.default_dismiss());
     if let Some(existing) = state
         .toasts
@@ -796,5 +812,55 @@ mod tests {
         titles.sort();
         titles.dedup();
         assert_eq!(titles.len(), 3);
+    }
+
+    fn debug_action() -> ToastAction {
+        ToastAction {
+            id: "debug".into(),
+            label: "Debug in new thread".into(),
+            closes: true,
+        }
+    }
+
+    #[test]
+    fn error_actions_are_appended_to_error_toasts_only() {
+        let mut state = ToastState::default().with_error_actions(vec![debug_action()]);
+        let failed = push(&mut state, err("boom"));
+        let fyi = push(&mut state, info("fyi"));
+        assert_eq!(state.get(failed).unwrap().actions, vec![debug_action()]);
+        assert!(state.get(fyi).unwrap().actions.is_empty());
+    }
+
+    #[test]
+    fn an_error_that_already_names_the_action_keeps_its_own() {
+        let mut state = ToastState::default().with_error_actions(vec![debug_action()]);
+        let id = push(&mut state, err("boom").action("debug", "Custom label"));
+        let actions = &state.get(id).unwrap().actions;
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0].label, "Custom label");
+    }
+
+    #[test]
+    fn repeated_errors_still_merge_with_error_actions() {
+        let mut state = ToastState::default().with_error_actions(vec![debug_action()]);
+        let first = push(&mut state, err("boom").body("same"));
+        let again = push(&mut state, err("boom").body("same"));
+        assert_eq!(first, again);
+        assert_eq!(state.toasts().len(), 1);
+        assert_eq!(state.get(first).unwrap().count, 2);
+        assert_eq!(state.get(first).unwrap().actions.len(), 1);
+    }
+
+    #[test]
+    fn a_refusal_toast_carries_the_queue_error_actions() {
+        let mut state = ToastState::default().with_error_actions(vec![debug_action()]);
+        let id = push(
+            &mut state,
+            refusal_toast(&Refusal {
+                reason: RefusalReason::NothingFocused,
+                message: "nothing is focused".into(),
+            }),
+        );
+        assert_eq!(state.get(id).unwrap().actions, vec![debug_action()]);
     }
 }
