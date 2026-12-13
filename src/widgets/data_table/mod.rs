@@ -6,7 +6,7 @@
 //! (`dt-*` there, `pk-dt-*` here), so its stylesheet and its tests port
 //! unchanged in meaning.
 
-mod dom;
+pub(crate) mod dom;
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;

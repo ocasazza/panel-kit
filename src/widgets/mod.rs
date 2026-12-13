@@ -28,6 +28,7 @@ pub mod spinner;
 pub mod statechart;
 pub mod status;
 pub mod table;
+pub mod toast;
 pub mod trace;
 
 pub use build_progress::PanelHydrating;
@@ -45,6 +46,7 @@ pub use forms::{
 pub use inline::inline_content;
 pub use selection::SelectableCard;
 pub use statechart::StatechartView;
+pub use toast::{use_toasts, use_toasts_with, Toaster, Toasts};
 
 use dioxus::prelude::*;
 use panel_kit_core::badge::BadgeAction;

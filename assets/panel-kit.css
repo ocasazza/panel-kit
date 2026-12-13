@@ -3457,3 +3457,158 @@ div.pk-build-progress-bar::before { content:""; position:absolute; inset:0 auto 
 .pk-sc-svg.focus .pk-sc-t:not(.hot):not(.fired),
 .pk-sc-svg.focus .pk-sc-ee:not(.lit),
 .pk-sc-svg.focus .pk-sc-s:not(.lit):not(.active) { opacity:.3; }
+/* === toast component (src/widgets/toast.rs) === */
+/* A stack of panel-chrome cards: surface fill, 1px edge, square corners, caps
+   title. The tone is the left edge and the mark; errors stay until dismissed.
+   The region takes no space and no pointer while it is empty. */
+.pk-toaster {
+  position: fixed;
+  right: var(--space-md);
+  bottom: var(--space-md);
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: min(26rem, calc(100vw - 2 * var(--space-md)));
+  pointer-events: none;
+}
+
+/* Against the nearest positioned ancestor (an embedded workspace) rather than
+   the viewport. */
+.pk-toaster.anchored {
+  position: absolute;
+  width: min(26rem, calc(100% - 2 * var(--space-md)));
+}
+
+.pk-toaster :focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.pk-toast {
+  --tone: var(--color-primary);
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--panel-radius);
+  color: var(--color-text);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--shadow-ink) 46.67%, transparent);
+}
+
+.pk-toast-info {
+  --tone: var(--color-primary);
+}
+
+.pk-toast-ok {
+  --tone: var(--color-success);
+}
+
+.pk-toast-warn {
+  --tone: var(--color-warning);
+}
+
+.pk-toast-err {
+  --tone: var(--color-error);
+}
+
+.pk-toast:focus-within {
+  border-color: var(--color-text);
+  border-left-color: var(--tone);
+}
+
+.pk-toast-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border: 1px solid var(--tone);
+  color: var(--tone);
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  line-height: 1;
+}
+
+.pk-toast-main {
+  min-width: 0;
+}
+
+.pk-toast-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+}
+
+.pk-toast-title {
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.pk-toast-err .pk-toast-title {
+  color: var(--color-error);
+}
+
+.pk-toast-count {
+  color: var(--color-text-muted);
+  font-size: var(--label-size);
+}
+
+.pk-toast-body {
+  max-height: 8rem;
+  margin: 2px 0 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.pk-toast-detail {
+  margin-top: var(--space-xs);
+}
+
+.pk-toast-detail summary {
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pk-toast-detail pre {
+  max-height: 10rem;
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-sm);
+  overflow: auto;
+  background: var(--color-background);
+  border: 1px solid var(--color-divider);
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pk-toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: var(--space-sm);
+}
+
+.pk-toast-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pk-toast-tools .pk-btn[data-copied="true"] {
+  border-color: var(--color-highlight);
+  color: var(--color-highlight);
+}
