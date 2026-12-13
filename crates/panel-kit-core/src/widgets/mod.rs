@@ -24,6 +24,7 @@ pub mod spinner;
 pub mod statechart;
 pub mod status;
 pub mod table;
+pub mod toast;
 pub mod trace;
 
 use serde::{Deserialize, Serialize};
