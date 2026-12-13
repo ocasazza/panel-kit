@@ -32,7 +32,7 @@ use panel_kit_core::persist::{
     SavePolicy,
 };
 use panel_kit_core::reducer::{
-    reduce, HitTarget, ReduceContext, ResizePolicy, Snapshot, Viewport, WorkspaceEvent,
+    reduce, HitTarget, ReduceContext, Refusal, ResizePolicy, Snapshot, Viewport, WorkspaceEvent,
 };
 use panel_kit_core::{
     ChromeMetrics, Clamp, CommandStep, FocusContext, Mode, PanelCatalog, PanelKind, PanelWin,
@@ -108,6 +108,9 @@ pub struct PanelWorkspace<K: PanelKind> {
     snap: SnapPolicy,
     defaults: fn() -> Vec<PanelWin<K>>,
     default_mode: Mode,
+    /// Host callback for input the reducer refused. Unset, refusals log to
+    /// the console instead.
+    pub on_refused: Option<EventHandler<Refusal>>,
 }
 
 impl<K: PanelKind> Clone for PanelWorkspace<K> {
@@ -123,6 +126,7 @@ impl<K: PanelKind> Clone for PanelWorkspace<K> {
             snap: self.snap,
             defaults: self.defaults,
             default_mode: self.default_mode,
+            on_refused: self.on_refused,
         }
     }
 }
@@ -180,6 +184,7 @@ pub fn use_panel_workspace<K: PanelKind>(
         snap: options.snap,
         defaults,
         default_mode: options.default_mode,
+        on_refused: None,
     };
     let animating = snapshot
         .read()
@@ -390,35 +395,56 @@ pub fn reduce_workspace_event<K: PanelKind>(
     workspace: &PanelWorkspace<K>,
     event: WorkspaceEvent<K>,
 ) -> bool {
-    let mut snapshot_signal = workspace.snapshot;
-    let mut snapshot = snapshot_signal.write();
-    let context = ReduceContext {
-        surface: surface_profile(snapshot.viewport.width),
-        clamp: &Clamp::WEB,
-        command_step: CommandStep::WEB,
-        tile: &TileMetrics::WEB,
-        snap: workspace.snap,
-    };
-    let reduction = reduce(&mut snapshot, event, context);
-    let changed = reduction.changed;
-    let decision = workspace.save_policy.decide(&reduction);
+    let (changed, refusal) = {
+        let mut snapshot_signal = workspace.snapshot;
+        let mut snapshot = snapshot_signal.write();
+        let context = ReduceContext {
+            surface: surface_profile(snapshot.viewport.width),
+            clamp: &Clamp::WEB,
+            command_step: CommandStep::WEB,
+            tile: &TileMetrics::WEB,
+            snap: workspace.snap,
+        };
+        let reduction = reduce(&mut snapshot, event, context);
+        let changed = reduction.changed;
+        let decision = workspace.save_policy.decide(&reduction);
 
-    if let Err(error) =
-        apply_save_decision(decision, &*workspace.store, &snapshot, &workspace.catalog)
-    {
-        log_layout_error("save layout", workspace.storage_key, &error);
-    }
-    // Release the borrow first: the viewport observer handles this resize
+        if let Err(error) =
+            apply_save_decision(decision, &*workspace.store, &snapshot, &workspace.catalog)
+        {
+            log_layout_error("save layout", workspace.storage_key, &error);
+        }
+
+        (changed, reduction.refused)
+    };
+
+    // Borrow is dropped above: the viewport observer handles this resize
     // by reducing into the same workspace, and a held write guard panics
     // it (AlreadyBorrowed).
-    drop(snapshot);
     if changed {
         if let Some(window) = web_sys::window() {
             let _ = window.dispatch_event(&web_sys::Event::new("resize").unwrap());
         }
     }
 
+    if let Some(refusal) = refusal {
+        match &workspace.on_refused {
+            Some(handler) => handler.call(refusal),
+            None => log_refusal(&refusal),
+        }
+    }
+
     changed
+}
+
+fn log_refusal(refusal: &Refusal) {
+    let message = format!("panel-kit refused input: {}", refusal.message);
+
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&message));
+
+    #[cfg(not(target_arch = "wasm32"))]
+    eprintln!("{message}");
 }
 
 fn current_viewport() -> Viewport {
