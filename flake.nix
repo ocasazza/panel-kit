@@ -349,7 +349,7 @@
         # canary providers the moved examples also include.
         hostClippy = hostCraneLib.cargoClippy (hostArgs // trioCellsEnv // {
           cargoArtifacts = hostCargoArtifacts;
-          cargoClippyExtraArgs = "-p panel-kit-tui -p spec-parity --features panel-kit-tui/spec-plan --all-targets -- -D warnings";
+          cargoClippyExtraArgs = "-p panel-kit-tui -p spec-parity -p panel-kit-bb --features panel-kit-tui/spec-plan --all-targets -- -D warnings";
         });
         webExampleClippy = wasmCraneLib.cargoClippy (commonArgs // (workspaceSpecEnv workspace-canary) // {
           inherit cargoArtifacts;
@@ -370,6 +370,12 @@
         statechartWebExampleClippy = wasmCraneLib.cargoClippy (commonArgs // statechartEnv // {
           inherit cargoArtifacts;
           cargoClippyExtraArgs = "-p panel-kit --features web-runtime --example statechart --target wasm32-unknown-unknown -- -D warnings";
+        });
+        # The bb engine's artifact is the wasm blob the plugin loads; its gate
+        # is clippy over the lib itself, no example needed.
+        bbWasmClippy = wasmCraneLib.cargoClippy (commonArgs // {
+          inherit cargoArtifacts;
+          cargoClippyExtraArgs = "-p panel-kit-bb --target wasm32-unknown-unknown -- -D warnings";
         });
         vendoredWebExampleClippy = wasmCraneLib.cargoClippy (commonArgs // {
           inherit cargoArtifacts;
@@ -421,6 +427,7 @@
           ln -s ${standalonePanelClippy} "$out/standalone-panel"
           ln -s ${statechartTuiNativeClippy} "$out/statechart-tui-native"
           ln -s ${panelKitExportClippy} "$out/panel-kit-export"
+          ln -s ${bbWasmClippy} "$out/bb-wasm"
         '';
         workspaceSpecEnv = spec: {
           PANEL_KIT_WORKSPACE_SPEC = "${spec}";
@@ -639,6 +646,11 @@
             # Wall-clock budgets are calibrated on a laptop; a sandboxed
             # builder of unknown speed reports the timings without failing.
             PANEL_KIT_BUDGETS = "report";
+          });
+          # Native JSON contract tests for the bb wasm mount.
+          bb-native-test = hostCraneLib.cargoTest (hostArgs // {
+            cargoArtifacts = hostCargoArtifacts;
+            cargoTestExtraArgs = "-p panel-kit-bb";
           });
           spec-parity = pkgs.runCommand "panel-kit-spec-parity" {
             nativeBuildInputs = [ specParityTool ];
