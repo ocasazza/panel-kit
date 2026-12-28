@@ -37,13 +37,10 @@ pub(super) fn pack_tiles<K: PanelKey>(
     rows_out: &mut Vec<TilePlacement>,
 ) -> TileGridProjection {
     let cap = metrics.columns.clamp(1, TILE_W_MAX);
-    // Authored configs may carry spans for a wider grid than the active one:
-    // scale them proportionally (round, min 1) before packing.
-    let scale = cap as f64 / TILE_W_MAX as f64;
     let start = rows_out.len();
     let rows = match metrics.fill_order {
-        TileFillOrder::RowMajor => project_row_major(panels, cap, scale, rows_out),
-        TileFillOrder::ColumnMajor => project_column_major(panels, cap, scale, rows_out),
+        TileFillOrder::RowMajor => project_row_major(panels, cap, rows_out),
+        TileFillOrder::ColumnMajor => project_column_major(panels, cap, rows_out),
     };
     // Declare only the columns a tile reaches: the packers stretch a shelf or a
     // column to fill its own span, so the tracks the spans do not reach would
@@ -116,16 +113,29 @@ fn project_row_heights(rows: u16, natural: f64, usable_h: f64, fill_viewport: bo
 
     RowHeights(heights)
 }
+
 /// The panel's authored column span on the active grid: spans authored for a
-/// wider grid scale proportionally (round half away from zero, min 1) before
-/// packing; a full grid packs them as written.
-fn column_span_at(tile_w: u8, columns: u8, scale: f64) -> u8 {
-    let span = if scale >= 1.0 {
-        tile_w
+/// wider grid scale proportionally before packing (min 1). Halves round to
+/// even so a shelf the author filled keeps its sum — 5+3=8 on the full grid
+/// scales to 2+2=4 on the halved one instead of overflowing — while other
+/// fractions round to the nearest column. Exact integer arithmetic: no float
+/// drift between backends.
+fn column_span_at(tile_w: u8, columns: u8) -> u8 {
+    if columns >= TILE_W_MAX {
+        return tile_w.clamp(1, columns);
+    }
+    let numerator = tile_w as u32 * columns as u32;
+    let denominator = TILE_W_MAX as u32;
+    let quotient = numerator / denominator;
+    let remainder = numerator % denominator;
+    let rounded = if remainder * 2 > denominator
+        || (remainder * 2 == denominator && quotient % 2 == 1)
+    {
+        quotient + 1
     } else {
-        (tile_w as f64 * scale).round().max(1.0) as u8
+        quotient
     };
-    span.clamp(1, columns)
+    rounded.max(1).min(columns as u32) as u8
 }
 
 /// One column band of the open shelf: its contiguous column range, the rows
@@ -145,7 +155,6 @@ const BANDS_MAX: usize = TILE_W_MAX as usize;
 fn project_row_major<K: PanelKey>(
     panels: &[PanelWin<K>],
     columns: u8,
-    scale: f64,
     tile_rows: &mut Vec<TilePlacement>,
 ) -> u16 {
     let mut used = 0_u8;
@@ -160,7 +169,7 @@ fn project_row_major<K: PanelKey>(
             continue;
         }
 
-        let column_span = column_span_at(panel.tile_w, columns, scale);
+        let column_span = column_span_at(panel.tile_w, columns);
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX);
         if used + column_span > columns {
             // A tile too wide for the shelf's remaining columns stacks under
@@ -266,11 +275,10 @@ fn close_shelf<'b>(
 fn project_column_major<K: PanelKey>(
     panels: &[PanelWin<K>],
     columns: u8,
-    scale: f64,
     tile_rows: &mut Vec<TilePlacement>,
 ) -> u16 {
-    let mut rows = column_major_rows_lower_bound(panels, columns, scale);
-    while column_major_columns(panels, rows, columns, scale) > columns as u16 && rows < u16::MAX {
+    let mut rows = column_major_rows_lower_bound(panels, columns);
+    while column_major_columns(panels, rows, columns) > columns as u16 && rows < u16::MAX {
         rows += 1;
     }
 
@@ -284,7 +292,7 @@ fn project_column_major<K: PanelKey>(
             continue;
         }
 
-        let column_span = column_span_at(panel.tile_w, columns, scale);
+        let column_span = column_span_at(panel.tile_w, columns);
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX);
         if used > 0 && used.saturating_add(row_span as u16) > rows {
             close_column(tile_rows, column_start, column_last, used, rows, column_w);
@@ -343,11 +351,7 @@ fn fill_column(placements: &mut [TilePlacement], last: Option<usize>, used: u16,
 /// Smallest row count a column-major fill could need: every panel must fit
 /// inside one column, and the total cell area must fit the grid. The fit
 /// loop in [`project_column_major`] raises it until the packing closes.
-fn column_major_rows_lower_bound<K: PanelKey>(
-    panels: &[PanelWin<K>],
-    columns: u8,
-    scale: f64,
-) -> u16 {
+fn column_major_rows_lower_bound<K: PanelKey>(panels: &[PanelWin<K>], columns: u8) -> u16 {
     let mut tallest = 0_u16;
     let mut area = 0_u32;
 
@@ -355,7 +359,7 @@ fn column_major_rows_lower_bound<K: PanelKey>(
         if panel.state != WinState::Floating {
             continue;
         }
-        let column_span = column_span_at(panel.tile_w, columns, scale) as u32;
+        let column_span = column_span_at(panel.tile_w, columns) as u32;
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX) as u32;
         tallest = tallest.max(row_span as u16);
         area += column_span * row_span;
@@ -369,7 +373,6 @@ fn column_major_columns<K: PanelKey>(
     panels: &[PanelWin<K>],
     rows: u16,
     columns: u8,
-    scale: f64,
 ) -> u16 {
     let mut column = 0_u16;
     let mut used = 0_u16;
@@ -379,7 +382,7 @@ fn column_major_columns<K: PanelKey>(
         if panel.state != WinState::Floating {
             continue;
         }
-        let column_span = column_span_at(panel.tile_w, columns, scale);
+        let column_span = column_span_at(panel.tile_w, columns);
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX) as u16;
         if used > 0 && used.saturating_add(row_span) > rows {
             column = column.saturating_add(column_w.max(1) as u16);
@@ -1038,18 +1041,44 @@ mod tests {
     }
 
     #[test]
+    fn the_triage_layout_bands_on_a_real_tablet_surface() {
+        // The live plugin case: a ~1080px mount classifies as tablet and
+        // offers four columns. The 8-column authored design must survive the
+        // halving as designed — tickets beside a right band with review
+        // stacked over statechart, activity full-width below, five rows total.
+        let surface = SurfaceProfile::from_logical_width(
+            1080.0,
+            crate::WEB_COMPACT_MAX,
+            crate::WEB_TABLET_MAX,
+            SurfaceCapabilities {
+                coarse_pointer: false,
+                hover: true,
+                keyboard: true,
+            },
+        );
+        assert_eq!(surface.tile_columns(), 4);
+        let placements =
+            placements_on_band(&[(5, 3), (3, 1), (3, 2), (8, 2)], surface.tile_columns());
+        assert_eq!(
+            placements,
+            vec![(0, 0, 2, 3), (2, 0, 2, 1), (2, 1, 2, 2), (0, 3, 4, 2),],
+            "one screen, banded, on the tablet tier"
+        );
+    }
+
+    #[test]
     fn authored_spans_scale_proportionally_on_a_narrower_grid() {
         // The same layout authored on the 8-column grid, packed on a halved
-        // (4-column) grid: spans scale by round(span × columns/TILE_W_MAX),
-        // min 1, before packing.
+        // (4-column) grid: spans scale by (tile_w × columns) / TILE_W_MAX,
+        // nearest with halves to even, min 1. The shelf the author filled
+        // (5+3=8) keeps its sum on the halved grid (2+2=4), so the design
+        // survives the tier change instead of overflowing it.
         let placements = placements_on_band(&[(5, 3), (3, 1), (3, 2), (8, 2)], 4);
         assert_eq!(
             placements,
-            vec![(0, 0, 4, 3), (0, 3, 2, 2), (2, 3, 2, 2), (0, 5, 4, 2),],
-            "spans round half away from zero (5→3, 3→2, 8→4) and the pack \
-             closes exactly as before: the halved tickets tile absorbs the \
-             column its wrapped neighbours left, review stacks under \
-             nothing, statechart under review, activity full-width below"
+            vec![(0, 0, 2, 3), (2, 0, 2, 1), (2, 1, 2, 2), (0, 3, 4, 2),],
+            "tickets takes the left half, review and statechart stack in the \
+             right band beside it, activity keeps the full-width bottom strip"
         );
     }
 
