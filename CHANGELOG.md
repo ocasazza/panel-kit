@@ -1,3 +1,23 @@
+# [2.5.0](https://github.com/ocasazza/panel-kit/compare/v2.4.0...v2.5.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* **core:** fill panel order before projecting floating workspace scroll ([b8a0d32](https://github.com/ocasazza/panel-kit/commit/b8a0d32b6f6c0ea8a5e9ffd49457dd94067bde6a))
+* **core:** scale tile spans half-to-even so filled shelves keep their sum ([f82a711](https://github.com/ocasazza/panel-kit/commit/f82a7110c7787e8d2d6600295ed6760fa21028ae))
+* **toast:** hold timeouts on hover without freezing the copied label ([ba0a437](https://github.com/ocasazza/panel-kit/commit/ba0a4370773811074dbb30e1a7513617bfe5967c))
+
+
+### Features
+
+* **bb:** mount panel-kit Dioxus components to wasm with ticket view, settings, and global activity ([40e60a2](https://github.com/ocasazza/panel-kit/commit/40e60a2390cc8b1446c537a4281aa08b057f213a))
+* **core:** add a renderer-neutral toast model and reducer ([5c8c21e](https://github.com/ocasazza/panel-kit/commit/5c8c21efbe2bb4d0c8d5cb781f4b8700e6777074))
+* **core:** let a toast queue decorate every error toast with host actions ([acfec9b](https://github.com/ocasazza/panel-kit/commit/acfec9bab4ee2a85a2b4c6f612a3fc77018934ea))
+* **core:** persist session settings and trace query state through LayoutStore ([3c99c9f](https://github.com/ocasazza/panel-kit/commit/3c99c9fed4dabcbda81186b9aac933d85dcaa4ce))
+* **trace:** LANES can draw as a dense per-agent timeline ([cfa41e9](https://github.com/ocasazza/panel-kit/commit/cfa41e961fb033f55724d761a42a2f6adf83c585))
+* **widgets:** add the Toaster component ([1554d5d](https://github.com/ocasazza/panel-kit/commit/1554d5d230ab3a6ed2d1e65562dc95da994723cc))
+* **workspace:** route refusals to a host toast queue ([2141394](https://github.com/ocasazza/panel-kit/commit/21413946ecec82ad5ec2c335dc3894274d6b17c5))
+
 # [2.4.0](https://github.com/ocasazza/panel-kit/compare/v2.3.0...v2.4.0) (2026-12-10)
 
 
