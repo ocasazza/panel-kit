@@ -19,6 +19,10 @@ use super::model::Event;
 use super::time::civil_from_days;
 use super::time::days_from_civil;
 
+mod stored;
+
+pub use stored::{PersistedGraph, StoredGraph, GRAPH_STATE_VERSION};
+
 const MICROS_PER_SEC: i64 = 1_000_000;
 
 /// Window label the line omits and a fresh state starts with.

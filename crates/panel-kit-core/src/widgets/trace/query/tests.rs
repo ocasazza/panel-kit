@@ -1508,3 +1508,96 @@ proptest! {
         }
     }
 }
+
+// -- persisted state ----------------------------------------------------------------
+
+fn stored(json: &str) -> StoredGraph {
+    serde_json::from_str(json).expect("a stored graph reads from any JSON object")
+}
+
+/// A state the user changed in every way the payload keeps, and in two it does not.
+fn worked_state() -> GraphState {
+    let mut s = GraphState::default();
+    s.reduce(GraphAction::Query("agent:bob range:7d tree:on".into()));
+    s.reduce(GraphAction::ToggleShowAll);
+    s.reduce(GraphAction::ToggleTone(Tone::Red));
+    s.reduce(GraphAction::FollowItem(Some("SDGR-1".into())));
+    s.reduce(GraphAction::SetMode("lanes".into()));
+    s.compact = true;
+    s.lane = Some("bob".into());
+    s.lane_filter = "bo".into();
+    s
+}
+
+#[test]
+fn persisted_state_restores_the_view_through_json() {
+    let worked = worked_state();
+    let json = serde_json::to_string(&worked.persisted()).unwrap();
+
+    let mut fresh = GraphState::default();
+    fresh.restore(&stored(&json));
+
+    assert_eq!(fresh.persisted(), worked.persisted());
+    assert_eq!(fresh.window, "7d");
+    assert_eq!(fresh.filters, filters(Some("bob"), Some("SDGR-1"), None));
+    assert_eq!(fresh.followed, Followed::Item(Some("SDGR-1".into())));
+    assert_eq!(fresh.mode, Mode::Lanes);
+    assert!(fresh.tree && fresh.show_all && fresh.compact);
+    assert_eq!(fresh.tones, BTreeSet::from([Tone::Red]));
+    // What describes the loaded events starts fresh.
+    assert_eq!(fresh.lane, None);
+    assert_eq!(fresh.lane_filter, "");
+}
+
+#[test]
+fn a_restored_follow_keeps_a_hand_edited_query_when_the_host_reasserts_the_selection() {
+    let mut worked = GraphState::default();
+    worked.reduce(GraphAction::FollowItem(Some("SDGR-1".into())));
+    worked.reduce(GraphAction::Query("agent:bob".into()));
+    assert_eq!(worked.filters.item, None);
+
+    let json = serde_json::to_string(&worked.persisted()).unwrap();
+    let mut fresh = GraphState::default();
+    fresh.restore(&stored(&json));
+
+    assert_eq!(
+        fresh.reduce(GraphAction::FollowItem(Some("SDGR-1".into()))),
+        Effect::None
+    );
+    assert_eq!(fresh.filters, filters(Some("bob"), None, None));
+}
+
+#[test]
+fn restore_checks_every_field_on_its_own() {
+    let mut s = GraphState::default();
+    s.restore(&stored(
+        r#"{"window":"fortnight","filters":{"agent":5},"followed":7,"mode":"bogus",
+            "tree":"yes","tones":["red","mauve"],"compact":true,"show_all":null,"extra":1}"#,
+    ));
+
+    let want = GraphState {
+        compact: true,
+        ..GraphState::default()
+    };
+    assert_eq!(s, want);
+}
+
+#[test]
+fn restore_drops_blank_filter_values_and_keeps_a_valid_window() {
+    let mut s = GraphState::default();
+    s.restore(&stored(
+        r#"{"window":"30d","filters":{"agent":"  ","item":"SDGR-2","kind":""}}"#,
+    ));
+
+    assert_eq!(s.window, "30d");
+    assert_eq!(s.filters, filters(None, Some("SDGR-2"), None));
+    assert_eq!(s.line(), "item:SDGR-2 range:30d");
+}
+
+#[test]
+fn an_empty_payload_changes_nothing() {
+    let mut s = worked_state();
+    let before = s.clone();
+    s.restore(&stored("{}"));
+    assert_eq!(s, before);
+}
