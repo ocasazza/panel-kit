@@ -87,7 +87,7 @@
 //!         clamp: &Clamp::WEB,
 //!         chrome: &chrome,
 //!         tile_grid: None,
-//!         tiled_origin: None,
+//!         tiled_placement: None,
 //!     }).expect("graph is visible");
 //!
 //!     widgets::panel::panel_surface(projected, Some("graph"), rsx! { "graph body" })

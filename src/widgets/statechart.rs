@@ -128,10 +128,11 @@ pub fn StatechartView(
     order.sort_by_key(|link| mark(link.row).hot || mark(link.row).fired);
 
     rsx! {
+        // No fixed width/height attrs: the `.pk-sc-svg` rule scales the
+        // chart to the body's width and keeps the viewBox aspect, so the
+        // panel's own overflow scrolls the rows.
         svg {
             class: "{root_class}",
-            width: "{width}",
-            height: "{height}",
             view_box: "0 0 {width} {height}",
             role: "group",
             "aria-label": "{label}",

@@ -226,7 +226,7 @@ fn standalone_panel_surface_draws_no_implicit_chrome_or_dock() {
             clamp: &Clamp::CELLS,
             chrome: &chrome,
             tile_grid: None,
-            tiled_origin: None,
+            tiled_placement: None,
         },
     )
     .expect("surface-only panel projects");

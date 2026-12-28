@@ -318,7 +318,14 @@ pub fn workspace_event_handler<K: PanelKind>(
 }
 
 /// Reduce root keyboard events after app handlers decline first refusal.
+///
+/// Presses that originate inside a text-editing control never reach the
+/// shell: the workspace has no claim on keys typed into a field, and a
+/// refusal toast would fire on every Enter pressed in one.
 pub fn handle_key<K: PanelKind>(workspace: &PanelWorkspace<K>, event: &KeyboardEvent) {
+    if crate::input::key_originates_in_editor(event) || crate::input::is_editing() {
+        return;
+    }
     let focus = if crate::input::is_editing() {
         FocusContext::TextInput
     } else if let Some(key) = workspace.snapshot.read().focused {

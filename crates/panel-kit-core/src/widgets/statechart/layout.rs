@@ -38,7 +38,9 @@ pub const ROW_PX: f32 = 22.0;
 /// Pixel backends' space above the first and below the last row in px.
 pub const PAD_PX: f32 = 10.0;
 /// Pixel backends' gap between a label and the line leaving it, in px.
-pub const GAP_PX: f32 = 6.0;
+/// A real padding on the label's own scale, not a hairline: arrows must not
+/// read as glued to the text they leave.
+pub const GAP_PX: f32 = PAD_PX;
 
 /// What a row stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

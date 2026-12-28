@@ -62,7 +62,7 @@ gloo-storage = { version = "0.3", optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 wasm-bindgen-futures = { version = "0.4", optional = true }
 js-sys = { version = "0.3", optional = true }
-web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Clipboard", "DomRect", "Document", "Element", "Event", "EventTarget", "FocusEvent", "FocusOptions", "HtmlAnchorElement", "HtmlElement", "MediaQueryList", "Navigator", "Node", "NodeList", "PointerEvent", "ResizeObserver", "ResizeObserverEntry", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Selection", "Storage", "Url", "Window", "console"], optional = true }
+web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Clipboard", "DomRect", "Document", "Element", "Event", "EventTarget", "FocusEvent", "FocusOptions", "HtmlAnchorElement", "HtmlElement", "KeyboardEvent", "MediaQueryList", "Navigator", "Node", "NodeList", "PointerEvent", "ResizeObserver", "ResizeObserverEntry", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Selection", "Storage", "Url", "Window", "console"], optional = true }
 
 [dev-dependencies]
 # Monarch grammars are data; these tests tokenize samples through them. The

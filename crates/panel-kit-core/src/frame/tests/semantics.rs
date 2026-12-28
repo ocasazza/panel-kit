@@ -121,10 +121,10 @@ fn paint_order_and_visibility_follow_each_mode() {
     assert!(matches!(
         tiling.panels[1].placement,
         Placement::Tiled {
-            column: 0,
-            row: 2,
-            column_span: 2,
-            row_span: 1
+            column: 1,
+            row: 0,
+            column_span: 1,
+            row_span: 2
         }
     ));
 
@@ -211,7 +211,7 @@ fn project_panel_requires_no_snapshot_catalog_store_or_dock() {
         clamp: &Clamp::WEB,
         chrome: &chrome,
         tile_grid: None,
-        tiled_origin: None,
+        tiled_placement: None,
     };
 
     let projected = project_panel(&panel, 2, input).expect("floating panel should project");
@@ -246,7 +246,7 @@ fn standalone_surface_has_no_implicit_chrome() {
         clamp: &Clamp::WEB,
         chrome: &chrome,
         tile_grid: None,
-        tiled_origin: None,
+        tiled_placement: None,
     };
     let projected = project_panel(&snapshot.panels[0], 0, input).unwrap();
     let mut dock = Vec::new();
@@ -288,7 +288,7 @@ fn partial_projectors_match_full_frame_regions() {
             clamp: &Clamp::WEB,
             chrome: &floating_chrome,
             tile_grid: floating_frame.tile_grid.as_ref(),
-            tiled_origin: None,
+            tiled_placement: None,
         },
     )
     .unwrap();
@@ -302,9 +302,10 @@ fn partial_projectors_match_full_frame_regions() {
         .iter()
         .find(|panel| panel.key == TestPanel::Beta)
         .unwrap();
-    let Placement::Tiled { column, row, .. } = tiled_panel.placement else {
-        panic!("expected tiled placement");
-    };
+    assert!(
+        matches!(tiled_panel.placement, Placement::Tiled { .. }),
+        "expected tiled placement"
+    );
     let tiling_chrome = ChromeProjectionInput::full(ChromeMetrics::WEB);
     let tiling_partial = project_panel(
         &tiling_snapshot.panels[tiled_panel.source_index],
@@ -320,7 +321,7 @@ fn partial_projectors_match_full_frame_regions() {
             clamp: &Clamp::WEB,
             chrome: &tiling_chrome,
             tile_grid: tiling_frame.tile_grid.as_ref(),
-            tiled_origin: Some((column, row)),
+            tiled_placement: Some(tiled_panel.placement),
         },
     )
     .unwrap();

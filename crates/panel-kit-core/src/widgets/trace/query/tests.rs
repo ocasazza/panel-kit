@@ -7,6 +7,8 @@ use rstest::rstest;
 
 use super::*;
 
+use crate::widgets::trace::EventKind;
+
 // -- fixtures -----------------------------------------------------------------
 
 fn filters(agent: Option<&str>, item: Option<&str>, kind: Option<&str>) -> Filters {
@@ -744,6 +746,78 @@ fn following_clears_query_errors() {
     s.reduce(query("bogus:1"));
     s.reduce(follow(Some("imp-1")));
     assert!(s.query_errors.is_empty());
+}
+
+#[test]
+fn auto_fit_widens_the_window_and_keeps_the_follow_query() {
+    // {events: [], selected: K} then {events: [75 events], now}: the window
+    // widens to the narrowest range holding the oldest event and the
+    // selection's item filter survives the fit — the trace matches item:K
+    // with no manual re-apply.
+    let mut s = GraphState::default();
+    s.reduce(follow(Some("K")));
+    let now = 1_700_000_000;
+    let events: Vec<Event> = (0..75)
+        .map(|i| {
+            Event::new(format!("e{i}"), (now - 3 * DAY) * MICROS_PER_SEC, EventKind::Note)
+                .item("K")
+        })
+        .collect();
+    assert!(s.fit_window(&events, now), "the fit widens the 24h default");
+    assert_eq!(s.window, "7d");
+    assert_eq!(s.filters.item.as_deref(), Some("K"));
+    assert!(s.query_errors.is_empty() && s.tones.is_empty());
+}
+
+#[test]
+fn auto_fit_grows_a_relative_window_to_hold_the_oldest_event() {
+    let mut s = GraphState::default();
+    let now = 1_700_000_000;
+    let events = vec![Event::new(
+        "e".to_owned(),
+        (now - 45 * DAY) * MICROS_PER_SEC,
+        EventKind::Note,
+    )];
+    assert!(s.fit_window(&events, now));
+    assert_eq!(s.window, "90d");
+}
+
+#[test]
+fn auto_fit_never_narrows_a_wider_window() {
+    let mut s = GraphState::default();
+    s.reduce(query("range:30d"));
+    let now = 1_700_000_000;
+    let events = vec![Event::new(
+        "e".to_owned(),
+        (now - DAY) * MICROS_PER_SEC,
+        EventKind::Note,
+    )];
+    assert!(!s.fit_window(&events, now), "a wider window stays");
+    assert_eq!(s.window, "30d");
+}
+
+#[test]
+fn auto_fit_leaves_absolute_windows_and_user_filters_alone() {
+    let mut s = GraphState::default();
+    s.reduce(query("item:K range:2026-12-01 agent:worker"));
+    // `now` sits long before the chosen day: the fit must not clobber it.
+    let now = 1_700_000_000;
+    let events = vec![Event::new(
+        "e".to_owned(),
+        (now - DAY) * MICROS_PER_SEC,
+        EventKind::Note,
+    )
+    .item("K")];
+    assert!(!s.fit_window(&events, now));
+    assert_eq!(s.window, "2026-12-01");
+    assert_eq!(s.filters.agent.as_deref(), Some("worker"));
+}
+
+#[test]
+fn auto_fit_without_events_is_a_no_op() {
+    let mut s = GraphState::default();
+    assert!(!s.fit_window(&[], 1_700_000_000));
+    assert_eq!(s.window, "24h");
 }
 
 #[test]

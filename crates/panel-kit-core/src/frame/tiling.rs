@@ -37,10 +37,13 @@ pub(super) fn pack_tiles<K: PanelKey>(
     rows_out: &mut Vec<TilePlacement>,
 ) -> TileGridProjection {
     let cap = metrics.columns.clamp(1, TILE_W_MAX);
+    // Authored configs may carry spans for a wider grid than the active one:
+    // scale them proportionally (round, min 1) before packing.
+    let scale = cap as f64 / TILE_W_MAX as f64;
     let start = rows_out.len();
     let rows = match metrics.fill_order {
-        TileFillOrder::RowMajor => project_row_major(panels, cap, rows_out),
-        TileFillOrder::ColumnMajor => project_column_major(panels, cap, rows_out),
+        TileFillOrder::RowMajor => project_row_major(panels, cap, scale, rows_out),
+        TileFillOrder::ColumnMajor => project_column_major(panels, cap, scale, rows_out),
     };
     // Declare only the columns a tile reaches: the packers stretch a shelf or a
     // column to fill its own span, so the tracks the spans do not reach would
@@ -113,26 +116,86 @@ fn project_row_heights(rows: u16, natural: f64, usable_h: f64, fill_viewport: bo
 
     RowHeights(heights)
 }
+/// The panel's authored column span on the active grid: spans authored for a
+/// wider grid scale proportionally (round half away from zero, min 1) before
+/// packing; a full grid packs them as written.
+fn column_span_at(tile_w: u8, columns: u8, scale: f64) -> u8 {
+    let span = if scale >= 1.0 {
+        tile_w
+    } else {
+        (tile_w as f64 * scale).round().max(1.0) as u8
+    };
+    span.clamp(1, columns)
+}
+
+/// One column band of the open shelf: its contiguous column range, the rows
+/// its tiles have claimed so far, and the index of its lowest tile.
+#[derive(Clone, Copy)]
+struct Band {
+    column: u8,
+    width: u8,
+    used: u8,
+    last: usize,
+}
+
+/// Bands per shelf: one per column at most, and columns never exceed
+/// `TILE_W_MAX`. A fixed array keeps the projector allocation-free.
+const BANDS_MAX: usize = TILE_W_MAX as usize;
+
 fn project_row_major<K: PanelKey>(
     panels: &[PanelWin<K>],
     columns: u8,
+    scale: f64,
     tile_rows: &mut Vec<TilePlacement>,
 ) -> u16 {
     let mut used = 0_u8;
     let mut row = 0_u16;
     let mut shelf_h = 0_u8;
     let mut shelf_start = tile_rows.len();
+    let mut bands = [const { Option::<Band>::None }; BANDS_MAX];
+    let mut band_count = 0_usize;
 
     for (source_index, panel) in panels.iter().enumerate() {
         if panel.state != WinState::Floating {
             continue;
         }
 
-        let column_span = panel.tile_w.clamp(1, columns);
+        let column_span = column_span_at(panel.tile_w, columns, scale);
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX);
         if used + column_span > columns {
-            stretch_shelf(&mut tile_rows[shelf_start..], shelf_h);
-            fill_shelf(&mut tile_rows[shelf_start..], columns, used);
+            // A tile too wide for the shelf's remaining columns stacks under
+            // the shelf band of exactly its width that still has room, so a
+            // column can carry two different heights beside a taller
+            // neighbour instead of wrapping the whole shelf.
+            let stacked = bands[..band_count].iter().flatten().position(|band| {
+                band.width == column_span
+                    && band.used.saturating_add(row_span) <= shelf_h
+            });
+            if let Some(band_index) = stacked {
+                let band = bands[band_index].expect("positioned band");
+                tile_rows.push(TilePlacement {
+                    source_index,
+                    column: band.column,
+                    row: row + u16::from(band.used),
+                    column_span,
+                    row_span,
+                });
+                if let Some(band) = bands[band_index].as_mut() {
+                    band.used += row_span;
+                    band.last = tile_rows.len() - 1;
+                }
+                continue;
+            }
+
+            close_shelf(
+                tile_rows,
+                shelf_start,
+                bands[..band_count].iter().flatten(),
+                shelf_h,
+                columns,
+                used,
+            );
+            band_count = 0;
             row = row.saturating_add(shelf_h.max(1) as u16);
             used = 0;
             shelf_h = 0;
@@ -146,39 +209,68 @@ fn project_row_major<K: PanelKey>(
             column_span,
             row_span,
         });
+        if band_count < BANDS_MAX {
+            bands[band_count] = Some(Band {
+                column: used,
+                width: column_span,
+                used: row_span,
+                last: tile_rows.len() - 1,
+            });
+            band_count += 1;
+        }
         used += column_span;
         shelf_h = shelf_h.max(row_span);
     }
-    stretch_shelf(&mut tile_rows[shelf_start..], shelf_h);
-    fill_shelf(&mut tile_rows[shelf_start..], columns, used);
+    close_shelf(
+        tile_rows,
+        shelf_start,
+        bands[..band_count].iter().flatten(),
+        shelf_h,
+        columns,
+        used,
+    );
 
     row.saturating_add(shelf_h as u16).max(1)
 }
 
-fn stretch_shelf(shelf: &mut [TilePlacement], shelf_h: u8) {
-    for placement in shelf {
-        placement.row_span = shelf_h;
+/// Finish a shelf: each band's lowest tile stretches over the rows its stack
+/// left empty, and the last band absorbs the columns the shelf left unused —
+/// every stacked member together, so the trailing strip is covered at every
+/// row and a closed shelf never leaves a hole.
+fn close_shelf<'b>(
+    tile_rows: &mut [TilePlacement],
+    shelf_start: usize,
+    bands: impl Iterator<Item = &'b Band> + Clone,
+    shelf_h: u8,
+    columns: u8,
+    used: u8,
+) {
+    let shelf = &mut tile_rows[shelf_start..];
+    for band in bands.clone() {
+        if let Some(placement) = shelf.get_mut(band.last - shelf_start) {
+            placement.row_span = placement
+                .row_span
+                .saturating_add(shelf_h.saturating_sub(band.used));
+        }
     }
-}
-
-/// Stretch a shelf's last tile over the columns its spans left unused, so a
-/// shelf never leaves an empty trailing cell and the grid declares no column
-/// that no tile reaches.
-fn fill_shelf(shelf: &mut [TilePlacement], columns: u8, used: u8) {
-    if let Some(placement) = shelf.last_mut() {
-        placement.column_span = placement
-            .column_span
-            .saturating_add(columns.saturating_sub(used));
+    let slack = columns.saturating_sub(used);
+    if slack > 0 {
+        if let Some(band) = bands.last() {
+            for placement in shelf.iter_mut().filter(|p| p.column == band.column) {
+                placement.column_span = placement.column_span.saturating_add(slack);
+            }
+        }
     }
 }
 
 fn project_column_major<K: PanelKey>(
     panels: &[PanelWin<K>],
     columns: u8,
+    scale: f64,
     tile_rows: &mut Vec<TilePlacement>,
 ) -> u16 {
-    let mut rows = column_major_rows_lower_bound(panels, columns);
-    while column_major_columns(panels, rows, columns) > columns as u16 && rows < u16::MAX {
+    let mut rows = column_major_rows_lower_bound(panels, columns, scale);
+    while column_major_columns(panels, rows, columns, scale) > columns as u16 && rows < u16::MAX {
         rows += 1;
     }
 
@@ -192,7 +284,7 @@ fn project_column_major<K: PanelKey>(
             continue;
         }
 
-        let column_span = panel.tile_w.clamp(1, columns);
+        let column_span = column_span_at(panel.tile_w, columns, scale);
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX);
         if used > 0 && used.saturating_add(row_span as u16) > rows {
             close_column(tile_rows, column_start, column_last, used, rows, column_w);
@@ -251,7 +343,11 @@ fn fill_column(placements: &mut [TilePlacement], last: Option<usize>, used: u16,
 /// Smallest row count a column-major fill could need: every panel must fit
 /// inside one column, and the total cell area must fit the grid. The fit
 /// loop in [`project_column_major`] raises it until the packing closes.
-fn column_major_rows_lower_bound<K: PanelKey>(panels: &[PanelWin<K>], columns: u8) -> u16 {
+fn column_major_rows_lower_bound<K: PanelKey>(
+    panels: &[PanelWin<K>],
+    columns: u8,
+    scale: f64,
+) -> u16 {
     let mut tallest = 0_u16;
     let mut area = 0_u32;
 
@@ -259,7 +355,7 @@ fn column_major_rows_lower_bound<K: PanelKey>(panels: &[PanelWin<K>], columns: u
         if panel.state != WinState::Floating {
             continue;
         }
-        let column_span = panel.tile_w.clamp(1, columns) as u32;
+        let column_span = column_span_at(panel.tile_w, columns, scale) as u32;
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX) as u32;
         tallest = tallest.max(row_span as u16);
         area += column_span * row_span;
@@ -269,7 +365,12 @@ fn column_major_rows_lower_bound<K: PanelKey>(panels: &[PanelWin<K>], columns: u
     tallest.max(by_area).max(1)
 }
 
-fn column_major_columns<K: PanelKey>(panels: &[PanelWin<K>], rows: u16, columns: u8) -> u16 {
+fn column_major_columns<K: PanelKey>(
+    panels: &[PanelWin<K>],
+    rows: u16,
+    columns: u8,
+    scale: f64,
+) -> u16 {
     let mut column = 0_u16;
     let mut used = 0_u16;
     let mut column_w = 0_u8;
@@ -278,7 +379,7 @@ fn column_major_columns<K: PanelKey>(panels: &[PanelWin<K>], rows: u16, columns:
         if panel.state != WinState::Floating {
             continue;
         }
-        let column_span = panel.tile_w.clamp(1, columns);
+        let column_span = column_span_at(panel.tile_w, columns, scale);
         let row_span = panel.tile_h.clamp(1, TILE_H_MAX) as u16;
         if used > 0 && used.saturating_add(row_span) > rows {
             column = column.saturating_add(column_w.max(1) as u16);
@@ -532,10 +633,10 @@ mod tests {
         let panels = vec![
             layout
                 .at(TestPanel::One, 0.0, 0.0, 20.0, 10.0)
-                .with_tile(4, 1),
+                .with_tile(8, 1),
             layout
                 .at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0)
-                .with_tile(4, 1),
+                .with_tile(8, 1),
         ];
         let snapshot = Snapshot::from_defaults(
             panels,
@@ -667,7 +768,7 @@ mod tests {
     fn parameterized_surface_classes_stack_equal_rows_and_fill_the_band() {
         let cases = [
             ("mobile", 400.0, 1_u8),
-            ("tablet", 900.0, 2_u8),
+            ("tablet", 900.0, 4_u8),
             ("desktop", 1400.0, crate::TILE_W_MAX),
         ];
         let workspace = Region::new(0.0, 0.0, 1400.0, 900.0);
@@ -687,10 +788,10 @@ mod tests {
             let panels = vec![
                 layout
                     .at(TestPanel::One, 0.0, 0.0, 20.0, 10.0)
-                    .with_tile(4, 1),
+                    .with_tile(8, 1),
                 layout
                     .at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0)
-                    .with_tile(4, 1),
+                    .with_tile(8, 1),
             ];
             let snapshot = Snapshot::from_defaults(
                 panels,
@@ -725,9 +826,10 @@ mod tests {
     }
     #[test]
     fn multi_column_asymmetric_spans_match_total_height() {
-        // Column 0: two stacked panels of span (2, 1) and (2, 1) -> total 2 rows.
-        // Column 1: single panel of span (2, 2) -> total 2 rows.
-        // Both columns must project to identical total height filling the workspace band.
+        // Row 0: two side-by-side panels of span (4, 1) and (4, 1) -> one row.
+        // Below them a single panel of span (4, 2) -> two rows.
+        // The tall panel must project to exactly the two short panels' total
+        // height plus the row gap, filling the workspace band either way.
         let workspace = Region::new(0.0, 0.0, 1400.0, 900.0);
         let surface = SurfaceProfile::from_logical_width(
             1400.0,
@@ -743,13 +845,13 @@ mod tests {
         let panels = vec![
             layout
                 .at(TestPanel::One, 0.0, 0.0, 20.0, 10.0)
-                .with_tile(2, 1),
+                .with_tile(4, 1),
             layout
                 .at(TestPanel::Two, 0.0, 0.0, 20.0, 10.0)
-                .with_tile(2, 1),
+                .with_tile(4, 1),
             layout
                 .at(TestPanel::Three, 0.0, 0.0, 20.0, 10.0)
-                .with_tile(2, 2),
+                .with_tile(4, 2),
         ];
         let snapshot = Snapshot::from_defaults(
             panels,
@@ -864,6 +966,93 @@ mod tests {
         );
     }
 
+    /// Pack `spans` row-major on a `columns`-wide gapless band with natural
+    /// row heights and return each visible panel's
+    /// `(column, row, column_span, row_span)`.
+    fn placements_on_band(spans: &[(u8, u8)], columns: u8) -> Vec<(u8, u16, u8, u8)> {
+        let kinds = [TestPanel::One, TestPanel::Two, TestPanel::Three, TestPanel::Four];
+        assert!(spans.len() <= kinds.len());
+        let mut layout = LayoutBuilder::new();
+        let panels = spans
+            .iter()
+            .enumerate()
+            .map(|(index, &(w, h))| {
+                layout
+                    .at(kinds[index], 0.0, 0.0, 20.0, 10.0)
+                    .with_tile(w, h)
+            })
+            .collect::<Vec<_>>();
+        let snapshot = Snapshot::from_defaults(
+            panels,
+            Mode::Tiling,
+            Viewport {
+                width: 1200.0,
+                height: 900.0,
+                units: Units::CssPx,
+            },
+        );
+        let surface = SurfaceProfile::from_logical_width(
+            1200.0,
+            crate::WEB_COMPACT_MAX,
+            crate::WEB_TABLET_MAX,
+            SurfaceCapabilities {
+                coarse_pointer: false,
+                hover: true,
+                keyboard: true,
+            },
+        );
+        let mut metrics = TileLayoutMetrics::from_tile_metrics(TileMetrics::WEB, surface);
+        metrics.columns = columns;
+        metrics.gap = 0.0;
+        metrics.padding = 0.0;
+        metrics.fill_viewport = false;
+        let workspace = Region::new(0.0, 0.0, 1200.0, 900.0);
+        let mut scratch = ProjectionBuffer::with_panel_capacity(snapshot.panels.len());
+        let _grid = project_tiles(&snapshot, workspace, &metrics, &mut scratch);
+        scratch
+            .tile_rows
+            .iter()
+            .map(|placement| {
+                (
+                    placement.column,
+                    placement.row,
+                    placement.column_span,
+                    placement.row_span,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_triage_shelf_layout_stacks_shorter_tiles_under_their_neighbor() {
+        // tickets(5w×3h) left; review(3w×1h) and statechart(3w×2h) stack in
+        // the right column beside the taller left tile; activity(8w×2h)
+        // takes the full-width bottom strip.
+        let placements = placements_on_band(&[(5, 3), (3, 1), (3, 2), (8, 2)], 8);
+        assert_eq!(
+            placements,
+            vec![(0, 0, 5, 3), (5, 0, 3, 1), (5, 1, 3, 2), (0, 3, 8, 2),],
+            "a right column with two different heights beside a taller left \
+             tile, then a full-width bottom strip"
+        );
+    }
+
+    #[test]
+    fn authored_spans_scale_proportionally_on_a_narrower_grid() {
+        // The same layout authored on the 8-column grid, packed on a halved
+        // (4-column) grid: spans scale by round(span × columns/TILE_W_MAX),
+        // min 1, before packing.
+        let placements = placements_on_band(&[(5, 3), (3, 1), (3, 2), (8, 2)], 4);
+        assert_eq!(
+            placements,
+            vec![(0, 0, 4, 3), (0, 3, 2, 2), (2, 3, 2, 2), (0, 5, 4, 2),],
+            "spans round half away from zero (5→3, 3→2, 8→4) and the pack \
+             closes exactly as before: the halved tickets tile absorbs the \
+             column its wrapped neighbours left, review stacks under \
+             nothing, statechart under review, activity full-width below"
+        );
+    }
+
     /// One projected layout expectation: the grid row count plus each
     /// visible panel's region, in panel order.
     struct LayoutCase {
@@ -873,6 +1062,8 @@ mod tests {
         /// Panel indices minimized before projection (excluded from track
         /// math).
         minimized: &'static [usize],
+        /// Column-count override; `None` keeps the regular surface's grid.
+        columns: Option<u8>,
         fill_order: TileFillOrder,
         fill_viewport: bool,
         expected_rows: u16,
@@ -881,7 +1072,7 @@ mod tests {
     }
 
     /// The layout contract, exercised as a table: every case projects the
-    /// same 1200x900 four-column band with web metrics (150px natural rows,
+    /// same 1200x900 eight-column band with web metrics (150px natural rows,
     /// no gap or padding). These pin the behaviors that regressed on the
     /// path to 1.0 — expanding tracks, minimal column-major row counts,
     /// overflow scrolling, span clamping, and minimized-panel exclusion.
@@ -893,8 +1084,9 @@ mod tests {
         let cases = [
             LayoutCase {
                 name: "row-major/side-by-side shares one stretched row",
-                panels: &[(2, 1), (2, 1)],
+                panels: &[(4, 1), (4, 1)],
                 minimized: &[],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: true,
                 expected_rows: 1,
@@ -902,8 +1094,9 @@ mod tests {
             },
             LayoutCase {
                 name: "row-major/overflowing spans wrap to the next row",
-                panels: &[(3, 1), (2, 1)],
+                panels: &[(6, 1), (4, 1)],
                 minimized: &[],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: true,
                 expected_rows: 2,
@@ -911,8 +1104,9 @@ mod tests {
             },
             LayoutCase {
                 name: "row-major/tall panel raises its row, later panels wrap",
-                panels: &[(2, 2), (2, 1), (2, 1)],
+                panels: &[(4, 2), (4, 1), (6, 1)],
                 minimized: &[],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: true,
                 expected_rows: 3,
@@ -926,6 +1120,7 @@ mod tests {
                 name: "row-major/single full-width panel fills the band",
                 panels: &[(4, 1)],
                 minimized: &[],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: true,
                 expected_rows: 1,
@@ -935,20 +1130,22 @@ mod tests {
                 name: "row-major/fill never squashes overflowing content",
                 panels: &[(4, 2), (4, 2), (4, 2), (4, 2)],
                 minimized: &[],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: true,
-                expected_rows: 8,
+                expected_rows: 4,
                 expected_regions: &[
-                    (0.0, 0.0, 1200.0, 300.0),
-                    (0.0, 300.0, 1200.0, 300.0),
-                    (0.0, 600.0, 1200.0, 300.0),
-                    (0.0, 900.0, 1200.0, 300.0),
+                    (0.0, 0.0, 600.0, 450.0),
+                    (600.0, 0.0, 600.0, 450.0),
+                    (0.0, 450.0, 600.0, 450.0),
+                    (600.0, 450.0, 600.0, 450.0),
                 ],
             },
             LayoutCase {
                 name: "row-major/fill disabled keeps natural track heights",
-                panels: &[(4, 1), (4, 1)],
+                panels: &[(8, 1), (8, 1)],
                 minimized: &[],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: false,
                 expected_rows: 2,
@@ -958,6 +1155,7 @@ mod tests {
                 name: "column-major/sidebar plus full-height neighbor uses minimal rows",
                 panels: &[(2, 2), (2, 1), (2, 3)],
                 minimized: &[],
+                columns: None,
                 fill_order: COLUMN_MAJOR,
                 fill_viewport: true,
                 expected_rows: 3,
@@ -971,6 +1169,7 @@ mod tests {
                 name: "column-major/grows rows until the packing closes",
                 panels: &[(2, 2), (2, 2), (2, 2)],
                 minimized: &[],
+                columns: Some(2),
                 fill_order: COLUMN_MAJOR,
                 fill_viewport: true,
                 expected_rows: 4,
@@ -987,6 +1186,7 @@ mod tests {
                 name: "column-major/single panel fills its columns",
                 panels: &[(2, 2)],
                 minimized: &[],
+                columns: None,
                 fill_order: COLUMN_MAJOR,
                 fill_viewport: true,
                 expected_rows: 2,
@@ -996,6 +1196,7 @@ mod tests {
                 name: "spans/clamp to the grid maxima",
                 panels: &[(9, 9)],
                 minimized: &[],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: true,
                 expected_rows: 6,
@@ -1005,6 +1206,7 @@ mod tests {
                 name: "minimized/panels are excluded from track math",
                 panels: &[(4, 1), (4, 1)],
                 minimized: &[1],
+                columns: None,
                 fill_order: ROW_MAJOR,
                 fill_viewport: true,
                 expected_rows: 1,
@@ -1060,6 +1262,9 @@ mod tests {
             metrics.padding = 0.0;
             metrics.fill_viewport = case.fill_viewport;
             metrics.fill_order = case.fill_order;
+            if let Some(columns) = case.columns {
+                metrics.columns = columns;
+            }
 
             let mut scratch = ProjectionBuffer::with_panel_capacity(snapshot.panels.len());
             let grid = project_tiles(&snapshot, workspace, &metrics, &mut scratch);

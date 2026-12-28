@@ -40,7 +40,7 @@
   --panel-head-h:22px;
   /* Tiling grid: TILE_W_MAX columns, and the shortest a tile row may get
      before the workspace scrolls instead of crushing content. */
-  --tile-cols:4;
+  --tile-cols:8;
   --tile-row-min:90px;
   /* Tag ribbon: eight slot colours and their label ink, plus the segment geometry. */
   --tag-0: #336e09;
@@ -3412,7 +3412,10 @@ div.pk-build-progress-bar::before { content:""; position:absolute; inset:0 auto 
 
 /* Statechart (Linear Statechart Notation): one SVG in 7.8px cells x 22px
    rows; labels are stretched to their cell width (textLength). */
-.pk-sc-svg { display:block; font:13px/1 var(--mono); user-select:none; }
+/* The chart scales to its body's width (never beyond it) and keeps its
+   aspect ratio, so a wide panel reads as a wide diagram and the body's own
+   overflow scrolls the rows instead of clipping them. */
+.pk-sc-svg { display:block; width:100%; height:auto; font:13px/1 var(--mono); user-select:none; }
 .pk-sc-hit { fill:transparent; cursor:pointer; outline:none; }
 .pk-sc-hit:hover { fill:var(--color-surface); }
 .pk-sc-hit.sel { fill:color-mix(in srgb, var(--color-primary) 14%, transparent); }
@@ -3612,3 +3615,15 @@ div.pk-build-progress-bar::before { content:""; position:absolute; inset:0 auto 
   border-color: var(--color-highlight);
   color: var(--color-highlight);
 }
+
+/* === host slots (crates/panel-kit-bb mount) ===
+   The mount publishes `data-pk-slot` elements the plugin portals into; the
+   plugin owns their content and look. The shell owns the two things the
+   plugin cannot arrange from inside: the positioning context (`.pk-slot-host`)
+   and the activity-body overlay — it covers its panel's swimlane, scrolls on
+   its own, and lets the trace breathe while the plugin has not shown it. */
+.pk-slot-host { position:relative; min-height:0; }
+[data-pk-slot="activity-body"] {
+  position:absolute; inset:0; z-index:2; overflow:auto; background:transparent;
+}
+[data-pk-slot="activity-body"]:empty { pointer-events:none; }
