@@ -12,17 +12,17 @@ use js_sys::Array;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element as DomElement, ResizeObserver, ResizeObserverEntry};
 
+use panel_kit::store::LocalStorageLayoutStore;
+use panel_kit::widgets::data_table::DataTable;
+use panel_kit::widgets::dock::dock;
+use panel_kit::widgets::root::{root_class, tile_grid_style};
+use panel_kit::widgets::toast::{use_toasts_with, FiredAction, ToastState, Toaster, Toasts};
+use panel_kit::widgets::trace::{Trace, TraceRail};
 use panel_kit::workspace::{
     handle_key, handle_pointer_cancel, handle_pointer_move, handle_pointer_up, handle_wheel,
     panel_element, project_workspace, reduce_workspace_event, use_panel_workspace,
     workspace_area_class, workspace_event_handler, PanelWorkspace, WorkspaceOptions,
 };
-use panel_kit::widgets::data_table::DataTable;
-use panel_kit::widgets::dock::dock;
-use panel_kit::widgets::root::{root_class, tile_grid_style};
-use panel_kit::widgets::toast::{use_toasts_with, FiredAction, ToastState, Toaster, Toasts};
-use panel_kit::store::LocalStorageLayoutStore;
-use panel_kit::widgets::trace::{Trace, TraceRail};
 use panel_kit_core::persist::{
     restore_settings, settings_key, LayoutError, LayoutStore, PersistedSettings, Settings,
 };
@@ -35,10 +35,10 @@ use panel_kit_core::widgets::trace::{Event, ItemRef, SessionTree};
 use panel_kit_core::{LayoutBuilder, Mode, PanelCatalog, PanelWin, Units};
 
 use super::{
-    build_table_data, keyed_text, session, BbPanel, MountConfig, MountEvent, NotifyData,
-    PanelSpec, Sink, TicketsPayload, UpdateData, SLOT_ACTIVITY_BODY, SLOT_ACTIVITY_TABS,
-    SLOT_CHAT, SLOT_DOCK_EXTRAS, SLOT_REVIEW, SLOT_SETTINGS, SLOT_TICKETS_STATUS,
-    SLOT_TICKET_ACTIVITY, SLOT_TICKET_DETAILS, SLOT_TICKET_MAIN,
+    build_table_data, keyed_text, session, BbPanel, MountConfig, MountEvent, NotifyData, PanelSpec,
+    Sink, TicketsPayload, UpdateData, SLOT_ACTIVITY_BODY, SLOT_ACTIVITY_TABS, SLOT_CHAT,
+    SLOT_DOCK_EXTRAS, SLOT_REVIEW, SLOT_SETTINGS, SLOT_TICKETS_STATUS, SLOT_TICKET_ACTIVITY,
+    SLOT_TICKET_DETAILS, SLOT_TICKET_MAIN,
 };
 
 /// The validated config the shell hooks read.
@@ -109,7 +109,9 @@ fn set_storage_key(key: String) {
 }
 
 fn storage_key() -> &'static str {
-    STORAGE_KEY.get().expect("mount() interns the key before launching")
+    STORAGE_KEY
+        .get()
+        .expect("mount() interns the key before launching")
 }
 
 fn with_resolved<T>(f: impl FnOnce(&Resolved) -> T) -> T {
@@ -222,9 +224,7 @@ pub fn mount(
 ) -> Result<Handle, JsError> {
     let config: MountConfig =
         serde_json::from_str(config_json).map_err(|error| JsError::new(&error.to_string()))?;
-    let ids = config
-        .validate()
-        .map_err(|error| JsError::new(&error))?;
+    let ids = config.validate().map_err(|error| JsError::new(&error))?;
     set_storage_key(config.storage_key.clone());
 
     let store: Rc<dyn LayoutStore> = Rc::new(LocalStorageLayoutStore::new(settings_key(
@@ -235,7 +235,11 @@ pub fn mount(
         Settings::default()
     });
     SESSION.with(|slot| {
-        *slot.borrow_mut() = Some(PersistedSettings::new(store, session::SAVE_POLICY, settings));
+        *slot.borrow_mut() = Some(PersistedSettings::new(
+            store,
+            session::SAVE_POLICY,
+            settings,
+        ));
     });
 
     let resolved = Rc::new(Resolved {
@@ -334,8 +338,7 @@ fn App() -> Element {
     let data = use_signal(UpdateData::default);
     let mut graph = use_signal(restored_graph);
 
-    let mut workspace =
-        use_panel_workspace(storage_key(), default_layout, catalog, options());
+    let mut workspace = use_panel_workspace(storage_key(), default_layout, catalog, options());
     let refused_sink = sink.clone();
     workspace.on_refused = Some(EventHandler::new(move |refusal: Refusal| {
         refused_sink.emit(&MountEvent::Refused {
@@ -355,15 +358,7 @@ fn App() -> Element {
     let emit = workspace_event_handler(&workspace);
 
     let pump_ws = workspace.clone();
-    use_future(move || {
-        pump(
-            Rc::clone(&rx_slot),
-            data,
-            graph,
-            pump_ws.clone(),
-            toasts,
-        )
-    });
+    use_future(move || pump(Rc::clone(&rx_slot), data, graph, pump_ws.clone(), toasts));
 
     let events = use_memo(move || Rc::new(data.read().events.clone().unwrap_or_default()));
     let ticket_events = use_memo(move || {
@@ -622,11 +617,7 @@ async fn pump(
     }
 }
 
-fn apply_update(
-    update: UpdateData,
-    data: &mut Signal<UpdateData>,
-    graph: &mut Signal<GraphState>,
-) {
+fn apply_update(update: UpdateData, data: &mut Signal<UpdateData>, graph: &mut Signal<GraphState>) {
     let mut current = data.write();
     let mut graph_moved = false;
     if update.tickets.is_some() {

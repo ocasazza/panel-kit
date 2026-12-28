@@ -166,7 +166,10 @@ fn mount_events_serialize_to_the_host_contract() {
         append: false,
     })
     .unwrap();
-    assert_eq!(json, r#"{"type":"table_sort","column":"updated","append":false}"#);
+    assert_eq!(
+        json,
+        r#"{"type":"table_sort","column":"updated","append":false}"#
+    );
 
     let json = serde_json::to_string(&MountEvent::Refused {
         reason: RefusalReason::ControlAbsent,
@@ -179,7 +182,13 @@ fn mount_events_serialize_to_the_host_contract() {
 #[test]
 fn trace_events_carry_the_kinds_the_server_emits() {
     // The server maps Jira fields onto these kinds; the mount must parse them.
-    for kind in ["item_created", "item_status", "note", "item_claimed", "item_released"] {
+    for kind in [
+        "item_created",
+        "item_status",
+        "note",
+        "item_claimed",
+        "item_released",
+    ] {
         let json = format!(
             r#"{{"id":"e","at":1,"kind":"{kind}","agent":"a","item_id":"K-1","detail":{{}}}}"#
         );
@@ -260,7 +269,10 @@ fn notify_rejects_unknown_fields_tones_empty_titles_and_nameless_actions() {
 
     let nameless: NotifyData =
         serde_json::from_str(r#"{"title": "x", "actions": [{"id": "", "label": "Go"}]}"#).unwrap();
-    assert!(nameless.validate().unwrap_err().contains("needs an id and a label"));
+    assert!(nameless
+        .validate()
+        .unwrap_err()
+        .contains("needs an id and a label"));
 }
 
 #[test]
@@ -276,12 +288,23 @@ fn error_actions_decorate_every_error_toast_the_mount_state_receives() {
     config.validate().unwrap();
 
     let mut state = config.toast_state();
-    reduce(&mut state, ToastEvent::Push(NewToast::new(Tone::Err, "boom")));
-    reduce(&mut state, ToastEvent::Push(NewToast::new(Tone::Info, "fyi")));
+    reduce(
+        &mut state,
+        ToastEvent::Push(NewToast::new(Tone::Err, "boom")),
+    );
+    reduce(
+        &mut state,
+        ToastEvent::Push(NewToast::new(Tone::Info, "fyi")),
+    );
     let ids: Vec<(Tone, Vec<&str>)> = state
         .toasts()
         .iter()
-        .map(|toast| (toast.tone, toast.actions.iter().map(|a| a.id.as_str()).collect()))
+        .map(|toast| {
+            (
+                toast.tone,
+                toast.actions.iter().map(|a| a.id.as_str()).collect(),
+            )
+        })
         .collect();
     assert_eq!(ids, vec![(Tone::Err, vec!["debug"]), (Tone::Info, vec![])]);
 }
@@ -369,7 +392,9 @@ fn layout_of(config: &MountConfig, ids: &[&str]) -> (Snapshot<BbPanel>, PanelCat
     (snapshot, catalog)
 }
 
-const ALL_PANELS: [&str; 6] = ["tickets", "ticket", "review", "activity", "chat", "settings"];
+const ALL_PANELS: [&str; 6] = [
+    "tickets", "ticket", "review", "activity", "chat", "settings",
+];
 
 #[derive(Default)]
 struct MemoryStore {
@@ -519,7 +544,10 @@ fn a_keyed_cell_outside_a_number_column_is_refused_by_row_and_column() {
     payload.columns[1].kind = panel_kit_core::widgets::data_table::ColumnKind::Text;
 
     let error = payload.validate().unwrap_err();
-    assert!(error.contains("`A-1`") && error.contains("`updated`"), "{error}");
+    assert!(
+        error.contains("`A-1`") && error.contains("`updated`"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -594,7 +622,11 @@ fn unreadable_session_records_fall_back_to_the_default_view() {
     ];
     for raw in records {
         let live = session_over(&Rc::new(MemoryStore::seeded(raw)));
-        assert_eq!(session::restore_graph(&live), GraphState::default(), "{raw}");
+        assert_eq!(
+            session::restore_graph(&live),
+            GraphState::default(),
+            "{raw}"
+        );
     }
 }
 

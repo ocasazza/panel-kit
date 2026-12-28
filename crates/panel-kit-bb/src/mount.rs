@@ -26,9 +26,7 @@ use std::rc::Rc;
 
 use panel_kit_core::reducer::RefusalReason;
 use panel_kit_core::widgets::data_table::{ColumnKind, DataColumnSpec, TableData, Value};
-use panel_kit_core::widgets::toast::{
-    Dismiss, NewToast, ToastAction, ToastState, ToastText, Tone,
-};
+use panel_kit_core::widgets::toast::{Dismiss, NewToast, ToastAction, ToastState, ToastText, Tone};
 use panel_kit_core::widgets::trace::Event;
 
 /// Panel ids the mount recognizes, one per host-named panel.
@@ -482,9 +480,7 @@ impl Sink {
     pub(crate) fn emit(&self, event: &MountEvent) {
         match serde_json::to_string(event) {
             Ok(json) => {
-                let _ = self
-                    .func
-                    .call1(&JsValue::NULL, &JsValue::from_str(&json));
+                let _ = self.func.call1(&JsValue::NULL, &JsValue::from_str(&json));
             }
             Err(error) => self.error(&format!("mount event rejected: {error}")),
         }
