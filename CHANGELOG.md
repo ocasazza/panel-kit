@@ -1,3 +1,10 @@
+## [2.5.1](https://github.com/ocasazza/panel-kit/compare/v2.5.0...v2.5.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **controls:** buttons, inputs and selects honour --hit-min ([ba240f7](https://github.com/ocasazza/panel-kit/commit/ba240f79f1439099cf1d456710d6c4eb15e60608))
+
 # [2.5.0](https://github.com/ocasazza/panel-kit/compare/v2.4.0...v2.5.0) (2026-12-28)
 
 
