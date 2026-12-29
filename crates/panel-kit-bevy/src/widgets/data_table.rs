@@ -65,9 +65,9 @@ const QUICK_BASIS_CH: f32 = 12.0;
 const QUICK_MIN_CH: f32 = 8.0;
 /// Flex weight of the quick filter against the tally's 1.
 const QUICK_GROW: f32 = 1.0e6;
-/// `.pk-dt-quick input { min-height: var(--hit-min) }`: the theme's 24px
-/// touch-target floor, as forms.rs's `ROW_MIN`.
-const QUICK_MIN_H: f32 = 24.0;
+/// `min-height: var(--hit-min)` of `.pk-btn` and `.pk-dt-quick input`: the
+/// theme's 24px touch-target floor, as forms.rs's `ROW_MIN`.
+const HIT_MIN: f32 = 24.0;
 /// `.pk-dt-th` header type: 11px, bold, `.06em`, uppercase.
 const HEAD_SIZE: f32 = 11.0;
 /// `.pk-dt-mark` / `.pk-dt-filtered-mark` / `.pk-dt-n`.
@@ -851,6 +851,8 @@ impl Paint<'_> {
             BTN_PAD.0
         };
         let node = Node {
+            // `.compact` sits inside table rows and takes no floor.
+            min_height: if compact { Val::Auto } else { Val::Px(HIT_MIN) },
             padding: UiRect::axes(Val::Px(pad_x), Val::Px(BTN_PAD.1)),
             border: UiRect::all(Val::Px(1.0)),
             align_items: AlignItems::Center,
@@ -958,7 +960,7 @@ impl Paint<'_> {
                     flex_shrink: 1.0,
                     flex_basis: Val::Px(QUICK_BASIS_CH * self.ch(table_size)),
                     min_width: Val::Px(QUICK_MIN_CH * self.ch(table_size)),
-                    min_height: Val::Px(QUICK_MIN_H),
+                    min_height: Val::Px(HIT_MIN),
                     ..default()
                 },
             );
@@ -1092,6 +1094,8 @@ impl Paint<'_> {
         parent
             .spawn((
                 Node {
+                    min_height: Val::Px(HIT_MIN),
+                    align_items: AlignItems::Center,
                     padding: UiRect::axes(Val::Px(BTN_PAD.0), Val::Px(BTN_PAD.1)),
                     border: UiRect::all(Val::Px(1.0)),
                     overflow: Overflow::clip(),

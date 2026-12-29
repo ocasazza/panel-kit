@@ -29,7 +29,8 @@ use crate::theme::BevyTheme;
 
 /// `.pk-field { grid-template-columns: 88px … }`: the key column.
 const KEY_W: f32 = 88.0;
-/// `--hit-min`: the row's minimum height and the key label's line box.
+/// `--hit-min`: the minimum height of rows, buttons, inputs, and selects, and
+/// the key label's line box.
 const ROW_MIN: f32 = 24.0;
 /// Key labels, notes, and captions are `11px`.
 const CAPTION: f32 = 11.0;
@@ -666,6 +667,8 @@ fn control(
                 node,
                 boxed(
                     Node {
+                        min_height: Val::Px(ROW_MIN),
+                        align_items: AlignItems::Center,
                         padding: UiRect::axes(Val::Px(PAD.0), Val::Px(PAD.1)),
                         flex_shrink: 0.0,
                         ..default()
@@ -699,6 +702,9 @@ fn text_box(
         _ => 1,
     };
     let value = field.control.display();
+    let content = rows as f32 * text.line_box();
+    // The `--hit-min` floor's slack, split above and below the text.
+    let pad_y = PAD.1.max((ROW_MIN - 2.0 - content) / 2.0);
     let mut input = cell.spawn((
         Button,
         Interaction::default(),
@@ -708,9 +714,9 @@ fn text_box(
                 flex_grow: 1.0,
                 flex_basis: Val::Px(0.0),
                 min_width: Val::Px(0.0),
-                height: Val::Px(rows as f32 * text.line_box() + 2.0 * (PAD.1 + 1.0)),
+                height: Val::Px(content + 2.0 * (pad_y + 1.0)),
                 flex_direction: FlexDirection::Column,
-                padding: UiRect::axes(Val::Px(PAD.0), Val::Px(PAD.1)),
+                padding: UiRect::axes(Val::Px(PAD.0), Val::Px(pad_y)),
                 overflow: Overflow::clip(),
                 ..default()
             },
@@ -742,7 +748,7 @@ fn text_box(
                 Node {
                     position_type: PositionType::Absolute,
                     left: Val::Px(PAD.0 + left),
-                    top: Val::Px(PAD.1 + line as f32 * text.line_box()),
+                    top: Val::Px(pad_y + line as f32 * text.line_box()),
                     width: Val::Px(1.0),
                     height: Val::Px(text.line_box()),
                     ..default()
@@ -786,6 +792,8 @@ fn select(
                 Node {
                     flex_grow: 1.0,
                     min_width: Val::Px(0.0),
+                    min_height: Val::Px(ROW_MIN),
+                    align_items: AlignItems::Center,
                     padding: UiRect {
                         left: Val::Px(PAD.0),
                         right: Val::Px(SELECT_PAD_RIGHT),

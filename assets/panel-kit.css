@@ -820,8 +820,14 @@ button { font-family:var(--mono); }
 
 /* === button component (src/widgets/button.rs) === */
 /* Square, 1px object edge, caps with tracking; inverts on hover; a latched
-   toggle (aria-pressed) takes the highlight edge, which is selection state. */
+   toggle (aria-pressed) takes the highlight edge, which is selection state.
+   Flex centres the label in the --hit-min floor on links and summaries too. */
 .pk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--hit-min);
   margin: 0;
   padding: 1px 6px;
   border: 1px solid var(--color-border);
@@ -837,8 +843,19 @@ button { font-family:var(--mono); }
   transition: none;
 }
 
+/* Sits inside table rows as short as 20px, so it takes no --hit-min floor. */
 .pk-btn.compact {
+  min-height: 0;
   padding: 1px 4px;
+}
+
+.pk-btn[hidden] {
+  display: none;
+}
+
+/* The button's gap already spaces the count. */
+.pk-btn > .pk-dt-n {
+  margin-left: 0;
 }
 
 .pk-btn:hover {
@@ -961,7 +978,7 @@ button { font-family:var(--mono); }
 }
 
 .pk-dt-menu > summary {
-  display: inline-block;
+  display: inline-flex;
   list-style: none;
 }
 
@@ -1383,7 +1400,9 @@ button { font-family:var(--mono); }
 }
 
 .pk-dt-enum > summary {
+  /* Block, for the ellipsis; the line box centres the label instead. */
   display: block;
+  line-height: calc(var(--hit-min) - 4px);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3219,7 +3238,7 @@ span.pk-tr-warn {
    element takes the same class. The Bevy painter mirrors these metrics
    (crates/panel-kit-bevy/src/widgets/forms.rs). */
 .pk-input, .pk-select {
-  margin:0; padding:1px 6px; min-width:0;
+  margin:0; padding:1px 6px; min-width:0; min-height:var(--hit-min);
   border:1px solid var(--color-border); border-radius:0;
   background-color:var(--color-background); color:var(--color-text);
   font:inherit; line-height:1.4; caret-color:var(--color-highlight); }
