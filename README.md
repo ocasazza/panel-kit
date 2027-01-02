@@ -140,9 +140,9 @@ Translate a root `onkeydown` event with `panel_kit::input::keyboard_event`,
 then apply it with `panel_kit_core::reducer::reduce` if the host did not give
 the focused editor or application shortcut first refusal. Arrow keys move the
 focused panel, Shift+arrows resize, and Alt+arrows fine-move. `m`, `f`, `t`,
-and Escape minimize, maximize, toggle mode, and restore; Tab and Shift+Tab
+and Escape minimize, maximize, toggle mode, and restore; F6 and Shift+F6
 cycle focus, while Enter raises. Bare shortcuts are ignored while a text input
-owns focus.
+owns focus. Tab stays with the browser, so it walks the controls inside panels.
 
 ### Cell-authored specs on pixel hosts
 
