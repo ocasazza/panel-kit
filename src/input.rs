@@ -5,7 +5,8 @@ use dioxus::prelude::*;
 use panel_kit_core::frame::ProjectedFrame;
 use panel_kit_core::reducer::{HitTarget, WheelDisposition, WorkspaceEvent};
 use panel_kit_core::{
-    FocusContext, Key, KeyChord, PanelKey, PointerButton, PointerEvent, PointerEventKind,
+    FocusContext, Key, KeyChord, PanelCommand, PanelKey, PointerButton, PointerEvent,
+    PointerEventKind,
 };
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
@@ -37,12 +38,25 @@ pub fn key_chord(event: &KeyboardEvent) -> Option<KeyChord> {
 /// Translate a Dioxus keyboard event into a core workspace event.
 ///
 /// Returns `None` for browser keys panel-kit does not own, leaving the host or
-/// focused control free to handle them.
+/// focused control free to handle them. Tab is one of them: in a page it walks
+/// the focusable controls, and claiming it leaves everything inside a panel
+/// unreachable from the keyboard. F6 and Shift+F6 cycle panel focus instead.
 pub fn keyboard_event<K: PanelKey>(
     event: &KeyboardEvent,
     focus: FocusContext<K>,
 ) -> Option<WorkspaceEvent<K>> {
-    Some(key_event_from_parts(key_chord(event)?, focus))
+    match event.key() {
+        DioxusKey::Tab => None,
+        DioxusKey::F6 => Some(WorkspaceEvent::Command {
+            target: None,
+            command: if event.modifiers().shift() {
+                PanelCommand::FocusPrev
+            } else {
+                PanelCommand::FocusNext
+            },
+        }),
+        _ => Some(key_event_from_parts(key_chord(event)?, focus)),
+    }
 }
 
 /// Give keyboard focus to the `.panel-head` containing the event target, so
